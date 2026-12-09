@@ -2,7 +2,6 @@ package osint
 
 import (
 	"net"
-	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -261,23 +260,43 @@ func TestPlanLocksCollectorTargetPairs(t *testing.T) {
 }
 
 func TestProviderRedirectAndRDAPAllowlist(t *testing.T) {
-	if isRDAPHost("rdap.evil.example") {
-		t.Fatal("arbitrary rdap.evil.example should not pass isRDAPHost")
+	// rdap.org bootstrap redirect to any ccTLD/registrar RDAP endpoint over HTTPS must work.
+	fr, _ := url.Parse("https://rdap.nic.fr/domain/example.fr")
+	if err := providerRedirectAllowed(KindRDAP, "rdap.org", fr); err != nil {
+		t.Fatalf("expected rdap.org -> rdap.nic.fr RDAP redirect allowed, got %v", err)
 	}
-	if !isRDAPHost("rdap.arin.net") || !isRDAPHost("rdap.verisign.com") || !isRDAPHost("rdap.register.si") {
-		t.Fatal("known RDAP registry host rejected by isRDAPHost")
+	cf, _ := url.Parse("https://rdap.cloudflare.com/rdap/v1/domain/example.com")
+	if err := providerRedirectAllowed(KindRDAP, "rdap.org", cf); err != nil {
+		t.Fatalf("expected rdap.org -> rdap.cloudflare.com RDAP redirect allowed, got %v", err)
 	}
-	var hops []string
-	cl := NewGuardedClient(func(u *url.URL) error {
-		if u.Hostname() != "example.com" {
-			return &Blocked{"out_of_scope", "redirect left scope"}
-		}
-		return nil
-	}, &hops)
-	req, _ := http.NewRequest(http.MethodGet, "https://evil.example/bounce", nil)
-	err := cl.CheckRedirect(req, []*http.Request{req})
-	if b, ok := IsBlocked(err); !ok || b.Rule != "out_of_scope" {
-		t.Fatalf("expected out_of_scope redirect block, got %v", err)
+	// Non-RDAP path or HTTP downgrade must be blocked.
+	evil, _ := url.Parse("https://evil.example/steal")
+	if err := providerRedirectAllowed(KindRDAP, "rdap.org", evil); err == nil {
+		t.Fatal("rdap.org redirect to non-RDAP path should be blocked")
+	}
+	// Non-RDAP providers cannot redirect outside ProviderHosts.
+	if err := providerRedirectAllowed(KindCT, "crt.sh", fr); err == nil {
+		t.Fatal("crt.sh redirect to external host should be blocked")
+	}
+	// Boundary-aware search matching: "example.com" must NOT match "evil-example.com".
+	if containsTerm("evil-example.com passwords", "example.com") {
+		t.Fatal("containsTerm matched evil-example.com for example.com")
+	}
+	if !containsTerm(`"example.com" ceo`, "example.com") {
+		t.Fatal("containsTerm failed to match quoted example.com")
+	}
+	// Empty subject must be rejected by RequireCollectorTarget.
+	s := openTestCase(t)
+	st, _ := s.ProposePlan("agent:lead", []PlanStep{{Check: "Search", Collector: "search", Target: "https://example.com"}}, nil)
+	st, _ = s.ApprovePlan("user:tester", st.PlanDigest, "")
+	if err := st.RequireCollectorTarget(KindSearch, ""); err == nil {
+		t.Fatal("empty subject should be rejected")
+	}
+	if err := st.RequireCollectorTarget(KindSearch, "example.com ceo"); err != nil {
+		t.Fatalf("URL target normalized search should pass, got %v", err)
+	}
+	if err := st.RequireCollectorTarget(KindSearch, "evil-example.com ceo"); err == nil {
+		t.Fatal("evil-example.com search should be blocked")
 	}
 }
 

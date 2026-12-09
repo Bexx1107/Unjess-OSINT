@@ -90,6 +90,36 @@ func (st *State) RequireCollector(kind string) error {
 	return &Blocked{"collector_not_approved", "the approved plan has no \"" + kind + "\" check; propose it as a next check for the investigator to approve"}
 }
 
+func isIdentChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '.' || b == '-' || b == '_'
+}
+
+// containsTerm reports whether query contains term on identifier boundaries
+// (so "example.com" matches "example.com ceo" or "\"example.com\"", but NOT
+// "evil-example.com" or "example.com.attacker.net").
+func containsTerm(query, term string) bool {
+	q := strings.ToLower(strings.TrimSpace(query))
+	t := strings.ToLower(strings.TrimSpace(term))
+	if q == "" || t == "" {
+		return false
+	}
+	for off := 0; off < len(q); {
+		i := strings.Index(q[off:], t)
+		if i < 0 {
+			return false
+		}
+		start := off + i
+		end := start + len(t)
+		leftOK := start == 0 || !isIdentChar(q[start-1])
+		rightOK := end == len(q) || !isIdentChar(q[end])
+		if leftOK && rightOK {
+			return true
+		}
+		off = start + 1
+	}
+	return false
+}
+
 // RequireCollectorTarget enforces both that kind is in the approved plan AND
 // that subject matches a target approved for that specific collector kind.
 // Only an explicit wildcard ("*", "all", "any") defers to the case's scope.
@@ -98,8 +128,9 @@ func (st *State) RequireCollectorTarget(kind, subject string) error {
 	if !st.AllowedKinds()[k] {
 		return &Blocked{"collector_not_approved", "the approved plan has no \"" + k + "\" check; propose it as a next check for the investigator to approve"}
 	}
-	if strings.TrimSpace(subject) == "" {
-		return nil
+	subject = strings.TrimSpace(subject)
+	if subject == "" {
+		return &Blocked{"empty_subject", "a target subject is required for the \"" + k + "\" collector"}
 	}
 	var allowedTargets []string
 	for _, steps := range [][]PlanStep{st.Plan, st.ApprovedChecks} {
@@ -120,11 +151,15 @@ func (st *State) RequireCollectorTarget(kind, subject string) error {
 				return nil
 			}
 			if k == KindSearch && t != "" {
-				// For search queries, allow if the query contains the approved target phrase (case-insensitive).
-				if strings.Contains(strings.ToLower(subject), low) {
+				// Normalize URL targets (e.g. "https://example.com" -> "example.com") before boundary match.
+				norm := t
+				if tid := targetIdent(t); tid != "" {
+					norm = tid
+				}
+				if containsTerm(subject, norm) {
 					return nil
 				}
-				allowedTargets = append(allowedTargets, t)
+				allowedTargets = append(allowedTargets, norm)
 				continue
 			}
 			if tid := targetIdent(t); tid != "" {

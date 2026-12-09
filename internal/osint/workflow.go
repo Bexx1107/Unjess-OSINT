@@ -201,8 +201,8 @@ func (s *Store) ProposeNextChecks(actor string, checks []PlanStep) (*State, erro
 		return nil, &Blocked{"next_checks_limit", "propose between one and three next checks"}
 	}
 	for _, c := range checks {
-		if strings.TrimSpace(c.Check) == "" || strings.TrimSpace(c.Collector) == "" {
-			return nil, &Blocked{"plan_step", "each next check needs a check and a collector"}
+		if strings.TrimSpace(c.Check) == "" || strings.TrimSpace(c.Collector) == "" || strings.TrimSpace(c.Target) == "" {
+			return nil, &Blocked{"plan_step", "each next check needs a check, collector, and target"}
 		}
 		if t := targetIdent(c.Target); t != "" && !InScope(st.Scope, t) {
 			return nil, s.blocked(actor, "out_of_scope", c.Target+" is outside the approved scope; the user must widen scope through a new case or addendum")

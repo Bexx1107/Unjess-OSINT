@@ -323,24 +323,28 @@ func unwrapDDGURL(raw string) string {
 	return raw
 }
 
-var rdapRegistrySuffixes = []string{
-	".arin.net", ".ripe.net", ".apnic.net", ".lacnic.net", ".afrinic.net",
-	".iana.org", ".verisign.com", ".verisign-grs.com", ".pir.org",
-	".identitydigital.services", ".centralnic.com", ".nic.google",
-	".denic.de", ".nominet.uk", ".register.si", ".arnes.si", ".eurid.eu",
+func isRDAPPath(p string) bool {
+	p = strings.ToLower(p)
+	return strings.Contains(p, "/domain/") || strings.Contains(p, "/ip/") ||
+		strings.Contains(p, "/autnum/") || strings.Contains(p, "/entity/") ||
+		strings.Contains(p, "/rdap/")
 }
 
-func isRDAPHost(h string) bool {
-	h = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(h), "."))
-	if h == "rdap.org" {
-		return true
+// providerRedirectAllowed validates a redirect hop for a fixed provider query.
+// Non-RDAP providers may only redirect within ProviderHosts. For RDAP, the
+// IANA bootstrap server (rdap.org) legitimately redirects over HTTPS to any
+// authoritative ccTLD/registrar RDAP endpoint whose path is an RDAP resource
+// (private/loopback/metadata IPs are still blocked by ValidateURL + publicControl).
+func providerRedirectAllowed(kind, originHost string, next *url.URL) error {
+	nh := strings.ToLower(next.Hostname())
+	if ProviderHosts[nh] {
+		return nil
 	}
-	for _, suf := range rdapRegistrySuffixes {
-		if strings.HasSuffix(h, suf) {
-			return true
-		}
+	if kind == KindRDAP && (originHost == "rdap.org" || ProviderHosts[originHost]) &&
+		next.Scheme == "https" && isRDAPPath(next.Path) {
+		return nil
 	}
-	return false
+	return &Blocked{"provider_redirect", "provider redirect to " + nh + " is not an approved provider endpoint"}
 }
 
 func isDDGCaptcha(status int, page string) bool {
@@ -377,13 +381,12 @@ func (s *Store) WebSearch(ctx context.Context, actor, query string, maxResults i
 		s.LogBlocked(actor, err.(*Blocked))
 		return rec, nil, err
 	}
-	// Open scope (* / all) allows any query; otherwise the query must reference an in-scope item.
+	// Open scope (* / all) allows any query; otherwise the query must reference an in-scope item on identifier boundaries.
 	okScope := HostInScope(st.Scope, "any.invalid")
 	matchedScope := q
 	if !okScope {
-		lowQ := strings.ToLower(q)
 		for _, sc := range st.Scope {
-			if sc != "" && strings.Contains(lowQ, strings.ToLower(sc)) {
+			if sc != "" && containsTerm(q, sc) {
 				okScope = true
 				matchedScope = sc
 				break

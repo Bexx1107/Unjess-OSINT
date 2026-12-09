@@ -210,7 +210,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 .gl .sub{flex-basis:100%}
 
 /* graph & bars */
-.graph-box{background:var(--well);border-radius:14px;box-shadow:var(--recess);overflow:hidden;position:relative;height:520px;user-select:none;cursor:grab}
+.graph-box{background:var(--well);border-radius:14px;box-shadow:var(--recess);overflow:hidden;position:relative;height:520px;user-select:none;touch-action:none;cursor:grab}
 .graph-box.panning{cursor:grabbing}
 .graph-box svg{width:100%;height:100%;display:block}
 .g-tools{position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:5}
@@ -359,7 +359,7 @@ const S = {
   view: 'dashboard', tab: 'investigation',
   data: null, live: null, transcript: [], custody: null, verify: null,
   graph: null, graphType: '', graphSel: null,
-  gCam: { x: 0, y: 0, k: 1 }, gPos: {}, gRels: [], gShown: [],
+  gCam: { x: 0, y: 0, k: 1 }, gPos: {},
   breach: null, payment: null, payCheck: null, usage: null,
   skills: [], skill: null, skillQ: '',
   models: [], settings: {}, answers: {}, dataDir: '', notes: '',
@@ -661,28 +661,30 @@ function gApplyCam() {
 function gBind() {
   const box = $('g-box'), svg = $('g-svg');
   if (!box || !svg) return;
-  let mode = null, dragId = null, startX = 0, startY = 0, origX = 0, origY = 0, moved = false;
-  const toWorld = (clientX, clientY) => {
-    const r = svg.getBoundingClientRect();
-    const sx = (clientX - r.left) * (900 / r.width);
-    const sy = (clientY - r.top) * (520 / r.height);
-    return { sx, sy, wx: (sx - S.gCam.x) / S.gCam.k, wy: (sy - S.gCam.y) / S.gCam.k };
+  let mode = null, dragId = null, startPt = null, startClientX = 0, startClientY = 0, origX = 0, origY = 0, moved = false;
+  const toSVG = (clientX, clientY) => {
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return { x: 0, y: 0 };
+    const pt = svg.createSVGPoint();
+    pt.x = clientX; pt.y = clientY;
+    return pt.matrixTransform(ctm.inverse());
   };
   svg.onwheel = e => {
     e.preventDefault();
-    const p = toWorld(e.clientX, e.clientY);
+    const s = toSVG(e.clientX, e.clientY);
+    const wx = (s.x - S.gCam.x) / S.gCam.k, wy = (s.y - S.gCam.y) / S.gCam.k;
     const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
     const nk = Math.max(0.25, Math.min(4.5, S.gCam.k * factor));
-    S.gCam.x = p.sx - p.wx * nk;
-    S.gCam.y = p.sy - p.wy * nk;
+    S.gCam.x = s.x - wx * nk;
+    S.gCam.y = s.y - wy * nk;
     S.gCam.k = nk;
     gApplyCam();
   };
-  svg.onmousedown = e => {
-    if (e.button !== 0) return;
+  svg.onpointerdown = e => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
     const node = e.target.closest('.g-node');
-    const p = toWorld(e.clientX, e.clientY);
-    startX = e.clientX; startY = e.clientY; moved = false;
+    startPt = toSVG(e.clientX, e.clientY);
+    startClientX = e.clientX; startClientY = e.clientY; moved = false;
     if (node) {
       mode = 'node'; dragId = node.dataset.id;
       origX = S.gPos[dragId].x; origY = S.gPos[dragId].y;
@@ -691,11 +693,11 @@ function gBind() {
       mode = 'pan'; origX = S.gCam.x; origY = S.gCam.y;
       box.classList.add('panning');
     }
+    try { svg.setPointerCapture(e.pointerId); } catch (err) {}
     const onMove = ev => {
-      const dx = ev.clientX - startX, dy = ev.clientY - startY;
-      if (Math.hypot(dx, dy) > 4) moved = true;
-      const r = svg.getBoundingClientRect();
-      const sdx = dx * (900 / r.width), sdy = dy * (520 / r.height);
+      if (Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY) > 4) moved = true;
+      const cur = toSVG(ev.clientX, ev.clientY);
+      const sdx = cur.x - startPt.x, sdy = cur.y - startPt.y;
       if (mode === 'pan') {
         S.gCam.x = origX + sdx; S.gCam.y = origY + sdy;
         gApplyCam();
@@ -710,9 +712,11 @@ function gBind() {
         });
       }
     };
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+    const onUp = ev => {
+      svg.removeEventListener('pointermove', onMove);
+      svg.removeEventListener('pointerup', onUp);
+      svg.removeEventListener('pointercancel', onUp);
+      try { svg.releasePointerCapture(ev.pointerId); } catch (err) {}
       box.classList.remove('panning');
       if (node) node.classList.remove('dragging');
       if (mode === 'node' && dragId && !moved) {
@@ -721,8 +725,9 @@ function gBind() {
       }
       mode = null; dragId = null;
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    svg.addEventListener('pointermove', onMove);
+    svg.addEventListener('pointerup', onUp);
+    svg.addEventListener('pointercancel', onUp);
   };
 }
 function drawCorrelate() {
