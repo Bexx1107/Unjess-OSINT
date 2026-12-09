@@ -210,9 +210,13 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 .gl .sub{flex-basis:100%}
 
 /* graph & bars */
-.graph-box{background:var(--well);border-radius:14px;box-shadow:var(--recess);overflow:hidden;position:relative;min-height:420px}
-.graph-box svg{width:100%;height:420px;display:block}
-.g-node{cursor:pointer}
+.graph-box{background:var(--well);border-radius:14px;box-shadow:var(--recess);overflow:hidden;position:relative;height:520px;user-select:none;cursor:grab}
+.graph-box.panning{cursor:grabbing}
+.graph-box svg{width:100%;height:100%;display:block}
+.g-tools{position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:5}
+.g-hint{position:absolute;bottom:10px;left:12px;font-size:10.5px;color:var(--fg3);pointer-events:none}
+.g-node{cursor:grab}
+.g-node.dragging{cursor:grabbing}
 .g-node text{fill:var(--fg2);font:10.5px 'JetBrains Mono',monospace;pointer-events:none}
 .bar-track{height:8px;border-radius:6px;background:var(--well);box-shadow:var(--recess);overflow:hidden;flex:1}
 .bar-fill{height:100%;background:var(--pri-bg);border-radius:6px}
@@ -355,6 +359,7 @@ const S = {
   view: 'dashboard', tab: 'investigation',
   data: null, live: null, transcript: [], custody: null, verify: null,
   graph: null, graphType: '', graphSel: null,
+  gCam: { x: 0, y: 0, k: 1 }, gPos: {}, gRels: [], gShown: [],
   breach: null, payment: null, payCheck: null, usage: null,
   skills: [], skill: null, skillQ: '',
   models: [], settings: {}, answers: {}, dataDir: '', notes: '',
@@ -637,46 +642,130 @@ async function saveNotes() {
 // ------------------------------------------------------------------ ENTITY CORRELATION
 async function renderCorrelate() {
   $('view').innerHTML = '<div class="sub muted">Computing entity correlation graph...</div>';
-  try { S.graph = await api('/api/correlate' + wsQuery()); } catch (e) { toast(e.message, true); return; }
+  try { S.graph = await api('/api/correlate' + wsQuery()); S.gPos = {}; S.gCam = { x: 0, y: 0, k: 1 }; } catch (e) { toast(e.message, true); return; }
   drawCorrelate();
+}
+function gZoom(factor) {
+  const next = Math.max(0.25, Math.min(4.5, S.gCam.k * factor));
+  const cx = 450, cy = 260;
+  S.gCam.x = cx - (cx - S.gCam.x) * (next / S.gCam.k);
+  S.gCam.y = cy - (cy - S.gCam.y) * (next / S.gCam.k);
+  S.gCam.k = next;
+  gApplyCam();
+}
+function gReset() { S.gCam = { x: 0, y: 0, k: 1 }; S.gPos = {}; drawCorrelate(); }
+function gApplyCam() {
+  const vp = $('g-vp');
+  if (vp) vp.setAttribute('transform', 'translate(' + S.gCam.x.toFixed(1) + ',' + S.gCam.y.toFixed(1) + ') scale(' + S.gCam.k.toFixed(3) + ')');
+}
+function gBind() {
+  const box = $('g-box'), svg = $('g-svg');
+  if (!box || !svg) return;
+  let mode = null, dragId = null, startX = 0, startY = 0, origX = 0, origY = 0, moved = false;
+  const toWorld = (clientX, clientY) => {
+    const r = svg.getBoundingClientRect();
+    const sx = (clientX - r.left) * (900 / r.width);
+    const sy = (clientY - r.top) * (520 / r.height);
+    return { sx, sy, wx: (sx - S.gCam.x) / S.gCam.k, wy: (sy - S.gCam.y) / S.gCam.k };
+  };
+  svg.onwheel = e => {
+    e.preventDefault();
+    const p = toWorld(e.clientX, e.clientY);
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    const nk = Math.max(0.25, Math.min(4.5, S.gCam.k * factor));
+    S.gCam.x = p.sx - p.wx * nk;
+    S.gCam.y = p.sy - p.wy * nk;
+    S.gCam.k = nk;
+    gApplyCam();
+  };
+  svg.onmousedown = e => {
+    if (e.button !== 0) return;
+    const node = e.target.closest('.g-node');
+    const p = toWorld(e.clientX, e.clientY);
+    startX = e.clientX; startY = e.clientY; moved = false;
+    if (node) {
+      mode = 'node'; dragId = node.dataset.id;
+      origX = S.gPos[dragId].x; origY = S.gPos[dragId].y;
+      node.classList.add('dragging');
+    } else {
+      mode = 'pan'; origX = S.gCam.x; origY = S.gCam.y;
+      box.classList.add('panning');
+    }
+    const onMove = ev => {
+      const dx = ev.clientX - startX, dy = ev.clientY - startY;
+      if (Math.hypot(dx, dy) > 4) moved = true;
+      const r = svg.getBoundingClientRect();
+      const sdx = dx * (900 / r.width), sdy = dy * (520 / r.height);
+      if (mode === 'pan') {
+        S.gCam.x = origX + sdx; S.gCam.y = origY + sdy;
+        gApplyCam();
+      } else if (mode === 'node' && dragId) {
+        const nx = origX + sdx / S.gCam.k, ny = origY + sdy / S.gCam.k;
+        S.gPos[dragId] = { x: nx, y: ny };
+        const el = svg.querySelector('.g-node[data-id="' + CSS.escape(dragId) + '"]');
+        if (el) el.setAttribute('transform', 'translate(' + nx.toFixed(1) + ',' + ny.toFixed(1) + ')');
+        svg.querySelectorAll('line.g-edge').forEach(ln => {
+          if (ln.dataset.from === dragId) { ln.setAttribute('x1', nx.toFixed(1)); ln.setAttribute('y1', ny.toFixed(1)); }
+          if (ln.dataset.to === dragId) { ln.setAttribute('x2', nx.toFixed(1)); ln.setAttribute('y2', ny.toFixed(1)); }
+        });
+      }
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      box.classList.remove('panning');
+      if (node) node.classList.remove('dragging');
+      if (mode === 'node' && dragId && !moved) {
+        S.graphSel = dragId;
+        drawCorrelate();
+      }
+      mode = null; dragId = null;
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
 }
 function drawCorrelate() {
   const g = S.graph || { entities: [], relations: [], shared: [] };
   const w = activeWS();
   const types = Array.from(new Set(g.entities.map(e => e.type))).sort();
   const ents = S.graphType ? g.entities.filter(e => e.type === S.graphType || e.seed) : g.entities;
-  const shown = ents.slice(0, 48);
+  const shown = ents.slice(0, 72);
   const shownSet = new Set(shown.map(e => e.id));
   const rels = g.relations.filter(r => shownSet.has(r.from) && shownSet.has(r.to));
 
-  const W = 900, H = 420, cx = W / 2, cy = H / 2;
+  const W = 900, H = 520, cx = W / 2, cy = H / 2;
   const seeds = shown.filter(e => e.seed), others = shown.filter(e => !e.seed);
-  const pos = {};
   seeds.forEach((e, i) => {
+    if (S.gPos[e.id]) return;
     const a = (i / Math.max(1, seeds.length)) * Math.PI * 2 - Math.PI / 2;
-    const r = seeds.length === 1 ? 0 : 88;
-    pos[e.id] = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+    const r = seeds.length === 1 ? 0 : 95;
+    S.gPos[e.id] = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
   });
   others.forEach((e, i) => {
-    const a = (i / Math.max(1, others.length)) * Math.PI * 2 - Math.PI / 2;
-    const r = 178 + (i % 2) * 26;
-    pos[e.id] = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+    if (S.gPos[e.id]) return;
+    const ring = i % 2;
+    const perRing = Math.ceil(others.length / 2);
+    const idx = Math.floor(i / 2);
+    const a = (idx / Math.max(1, perRing)) * Math.PI * 2 - Math.PI / 2 + (ring ? Math.PI / Math.max(1, perRing) : 0);
+    const r = ring ? 270 : 190;
+    S.gPos[e.id] = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
   });
   const sharedSet = new Set(g.shared || []);
   const svgLines = rels.map(r => {
-    const a = pos[r.from], b = pos[r.to];
+    const a = S.gPos[r.from], b = S.gPos[r.to];
     if (!a || !b) return '';
     const hi = S.graphSel && (r.from === S.graphSel || r.to === S.graphSel);
-    return '<line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + (hi ? '#efede8' : 'rgba(241,239,233,0.16)') + '" stroke-width="' + (hi ? 1.8 : 1) + '"/>';
+    return '<line class="g-edge" data-from="' + esc(r.from) + '" data-to="' + esc(r.to) + '" x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + (hi ? '#efede8' : 'rgba(241,239,233,0.16)') + '" stroke-width="' + (hi ? 1.8 : 1) + '"/>';
   }).join('');
   const svgNodes = shown.map(e => {
-    const p = pos[e.id]; if (!p) return '';
+    const p = S.gPos[e.id]; if (!p) return '';
     const isSh = sharedSet.has(e.id);
     const fill = e.seed ? '#efede8' : (isSh ? '#e3c27a' : '#2c2c31');
-    const stroke = S.graphSel === e.id ? '#9fd3b0' : 'rgba(255,255,255,0.22)';
+    const stroke = S.graphSel === e.id ? '#9fd3b0' : 'rgba(255,255,255,0.24)';
     const rad = e.seed ? 9 : (isSh ? 8 : 6);
-    const lbl = e.value.length > 22 ? e.value.slice(0, 21) + '…' : e.value;
-    return '<g class="g-node" onclick="S.graphSel=' + JSON.stringify(e.id).replace(/"/g, '&quot;') + ';drawCorrelate()"><circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + rad + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.5"/><text x="' + (p.x + rad + 4).toFixed(1) + '" y="' + (p.y + 3.5).toFixed(1) + '">' + esc(lbl) + '</text></g>';
+    const lbl = e.value.length > 24 ? e.value.slice(0, 23) + '…' : e.value;
+    return '<g class="g-node" data-id="' + esc(e.id) + '" transform="translate(' + p.x.toFixed(1) + ',' + p.y.toFixed(1) + ')"><circle cx="0" cy="0" r="' + rad + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.5"/><text x="' + (rad + 5) + '" y="3.5">' + esc(lbl) + '</text></g>';
   }).join('');
 
   const sel = S.graphSel ? g.entities.find(e => e.id === S.graphSel) : null;
@@ -690,15 +779,18 @@ function drawCorrelate() {
       types.map(t => '<button class="btn sm ' + (S.graphType === t ? 'pri' : '') + '" onclick="S.graphType=\'' + esc(t) + '\';drawCorrelate()">' + esc(t) + '</button>').join('') + '</div>' +
     (g.entities.length ?
       '<div class="split">' +
-        '<div class="pad" style="padding:12px"><div class="graph-box"><svg viewBox="0 0 900 420">' + svgLines + svgNodes + '</svg></div>' +
+        '<div class="pad" style="padding:12px"><div class="graph-box" id="g-box">' +
+          '<div class="g-tools"><button class="btn sm" title="Zoom in" onclick="gZoom(1.25)">+</button><button class="btn sm" title="Zoom out" onclick="gZoom(0.8)">&minus;</button><button class="btn sm" onclick="gReset()">Reset</button></div>' +
+          '<svg id="g-svg" viewBox="0 0 900 520"><g id="g-vp" transform="translate(' + S.gCam.x.toFixed(1) + ',' + S.gCam.y.toFixed(1) + ') scale(' + S.gCam.k.toFixed(3) + ')">' + svgLines + svgNodes + '</g></svg>' +
+          '<div class="g-hint">Scroll to zoom &middot; Drag canvas to pan &middot; Drag nodes to rearrange &middot; Click node to inspect</div></div>' +
           '<div class="legend"><span><i class="sw gate"></i>Scope / target seed</span><span><i class="sw" style="background:var(--warn)"></i>Shared pivot (&ge;2 subjects)</span><span><i class="sw"></i>Observed entity</span></div></div>' +
         '<div style="display:flex;flex-direction:column;gap:14px">' +
           (sel ? '<div class="pad"><div class="h">' + esc(sel.value) + ' ' + chip(sel.type) + (sel.seed ? chip('seed', 'ok') : '') + '</div>' +
             '<div class="sub">Seen in ' + (sel.cases || []).length + ' case(s), ' + (sel.evidence || []).length + ' artifact(s).</div>' +
             ((sel.subjects || []).length ? '<div class="row"><span class="lbl">Linked subjects</span>' + sel.subjects.map(x => chip(x)).join('') + '</div>' : '') +
-            '<table class="tb"><tr><th>Relation</th><th>Entity</th><th>Evidence</th></tr>' + selRels.slice(0, 20).map(r => {
+            '<table class="tb"><tr><th>Relation</th><th>Entity</th><th>Evidence</th></tr>' + selRels.slice(0, 30).map(r => {
               const other = r.from === sel.id ? r.to : r.from;
-              return '<tr><td class="sub">' + esc(r.kind) + '</td><td class="mono sub">' + esc(other) + '</td><td class="mono sub"><a class="lnk" target="_blank" href="/api/evidence?id=' + encodeURIComponent(r.case) + '&sha=' + encodeURIComponent(r.evidence) + '">' + esc(short(r.evidence)) + '</a></td></tr>';
+              return '<tr><td class="sub">' + esc(r.kind) + '</td><td class="mono sub">' + esc(other) + '</td><td class="mono sub" style="white-space:nowrap"><a class="lnk" target="_blank" href="/api/evidence?id=' + encodeURIComponent(r.case) + '&sha=' + encodeURIComponent(r.evidence) + '">' + esc(short(r.evidence)) + '</a></td></tr>';
             }).join('') + '</table></div>' : '<div class="pad"><div class="h">Inspect an entity</div><div class="sub muted">Click any node in the graph to inspect its links and source artifacts.</div></div>') +
           '<div class="pad"><div class="h">Shared pivots</div>' +
             ((g.shared || []).length ? g.shared.map(id => {
@@ -708,6 +800,7 @@ function drawCorrelate() {
           '</div>' +
         '</div></div>'
       : '<div class="pad"><div class="h">No correlated entities yet</div><div class="sub">Entities (domains, IPs, nameservers, registrars, certificates, emails, trackers, breaches, accounts, banks) are extracted automatically as collectors capture evidence in your cases.</div></div>');
+  gBind();
 }
 
 // ------------------------------------------------------------------ BREACH ANALYTICS
