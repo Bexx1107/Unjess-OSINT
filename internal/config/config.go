@@ -61,7 +61,7 @@ func isRunningUnderGoTest() bool {
 }
 
 // Settings holds all runtime configuration for Unjess, maintaining 100% compatibility
-// with src/unjess/config.py and src/unjess/api/routes.py.
+// Settings holds provider, model, and runtime configuration.
 type Settings struct {
 	// Model / Provider
 	Provider string `yaml:"provider" json:"provider"`
@@ -200,7 +200,7 @@ func NewDefaultSettings() *Settings {
 		ShadowWorktreeMode:     false,
 		SmartModelRouting:      false,
 		AutoUpdateEnabled:      true,
-		UpdateServerURL:        "https://unjess.si/releases/version.json",
+		UpdateServerURL:        "",
 		IgnorePatterns:         ignorePatterns,
 	}
 }
@@ -383,8 +383,8 @@ func LoadConfigFromPath(configPath, keysPath string) *Settings {
 	if s.Model == "" && s.Provider != "" {
 		defaults := map[string]string{
 			"google":     "gemini-2.5-flash",
-			"openai":     "gpt-4o-mini",
-			"anthropic":  "claude-3-5-sonnet-latest",
+			"openai":     "gpt-5-mini",
+			"anthropic":  "claude-sonnet-4-6",
 			"groq":       "llama-3.3-70b-versatile",
 			"mistral":    "codestral-latest",
 			"xai":        "grok-2-1212",
@@ -474,7 +474,7 @@ func SaveConfigToPath(s *Settings, configPath, keysPath string) error {
 	return nil
 }
 
-// SerializeSettingsDict returns the complete dictionary matching _serialize_settings_dict in src/unjess/api/routes.py.
+// SerializeSettingsDict returns the settings map for API responses.
 func SerializeSettingsDict(s *Settings) map[string]any {
 	if s == nil {
 		s = LoadConfig()
@@ -592,7 +592,7 @@ func SerializeSettingsDict(s *Settings) map[string]any {
 			if s.UpdateServerURL != "" {
 				return s.UpdateServerURL
 			}
-			return "https://unjess.si/releases/version.json"
+			return ""
 		}(),
 		"current_version": version.Current,
 	}
