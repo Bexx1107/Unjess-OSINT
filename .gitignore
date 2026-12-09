@@ -1,0 +1,16 @@
+# Binaries
+/unjess-osint
+/unjess-osint.exe
+*.exe
+
+# Case data, evidence, custody logs, and secrets
+.unjess-osint/
+keys.json
+keys.yaml
+.env
+.env.*
+
+# Editor & OS
+.DS_Store
+Thumbs.db
+*.tmp

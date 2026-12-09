@@ -1,0 +1,1245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unjess OSINT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#171719;--pad:#202023;--pad-hover:#27272b;--well:#111113;
+  --fg:#f4f2ec;--fg2:#c4c0b8;--fg3:#96928a;--div:rgba(255,255,255,.08);
+  --raise:inset 0 1px 0 rgba(255,255,255,.09),0 1px 2px rgba(0,0,0,.48),0 14px 28px -12px rgba(0,0,0,.72);
+  --raise-sm:inset 0 1px 0 rgba(255,255,255,.09),0 1px 2px rgba(0,0,0,.48),0 6px 14px -6px rgba(0,0,0,.65);
+  --recess:inset 0 2px 4px rgba(0,0,0,.58),inset 0 -1px 0 rgba(255,255,255,.06);
+  --press:inset 0 2px 5px rgba(0,0,0,.72),inset 0 -1px 0 rgba(255,255,255,.05);
+  --pri-bg:#efede8;--pri-fg:#171719;
+  --pri-raise:inset 0 1px 0 #fff,0 1px 2px rgba(0,0,0,.5),0 8px 18px -8px rgba(0,0,0,.7);
+  --danger-bg:#382121;--danger:#f3948c;--ok:#9fd3b0;--warn:#ebd088;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:13.5px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;overflow:hidden;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;border:0;outline:none;cursor:pointer;background:none}
+button:focus-visible{outline:2px solid var(--fg2);outline-offset:2px}
+input:focus-visible,textarea:focus-visible{outline:none;box-shadow:var(--recess),0 0 0 1.5px rgba(241,239,233,.32)}
+.mono{font-family:'JetBrains Mono',monospace}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#2c2c31;border-radius:9px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner,::-webkit-resizer{background:transparent}
+
+.app{display:grid;grid-template-columns:272px 1fr;height:100vh}
+/* rail */
+.rail{background:var(--well);box-shadow:var(--recess);padding:14px 12px;display:flex;flex-direction:column;gap:6px;min-height:0}
+.brand{display:flex;gap:10px;align-items:center;padding:2px 6px 10px}
+.mark{width:30px;height:30px;border-radius:9px;background:var(--pad);box-shadow:var(--raise-sm);display:grid;place-items:center}
+.brand b{font-size:16px;font-weight:800;letter-spacing:-.04em;display:block;line-height:1.1}
+.brand small{font-size:9.5px;color:var(--fg3);letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.ws-row{display:flex;gap:6px;align-items:center}
+.ws-row .dd{flex:1;min-width:0}
+.icon-btn{width:34px;height:34px;flex:none;border-radius:10px;background:var(--pad);box-shadow:var(--raise-sm);display:grid;place-items:center;color:var(--fg2);font-size:16px;font-weight:700}
+.icon-btn:hover{background:var(--pad-hover);color:var(--fg)}
+.icon-btn:active{box-shadow:var(--press);transform:scale(.96)}
+.sec{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--fg3);padding:10px 8px 3px;font-weight:600;display:flex;align-items:center;justify-content:space-between}
+.nav{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;color:var(--fg2);text-align:left;font-weight:500;width:100%;font-size:13px}
+.nav:hover{background:var(--pad-hover);color:var(--fg)}
+.nav.on{background:var(--pad);box-shadow:var(--raise-sm);color:var(--fg);font-weight:600}
+.nav svg{flex:none;opacity:.85}
+.cases{display:flex;flex-direction:column;gap:4px;overflow:auto;min-height:0;flex:1;padding:2px}
+.ci{padding:8px 10px;border-radius:10px;text-align:left;width:100%;display:flex;flex-direction:column;gap:2px}
+.ci:hover{background:var(--pad-hover)}
+.ci.on{background:var(--pad);box-shadow:var(--raise-sm)}
+.ci b{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ci span{font-size:10.5px;color:var(--fg3);display:flex;gap:6px;align-items:center}
+.rail-foot{display:flex;flex-direction:column;gap:7px;padding-top:8px;border-top:1px solid var(--div)}
+.field-s{display:flex;flex-direction:column;gap:3px}
+.field-s label{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3);font-weight:600;padding-left:2px}
+
+/* main */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.scroll{overflow:auto;flex:1;min-height:0}
+.wrap{padding:20px 26px 34px;display:flex;flex-direction:column;gap:14px;max-width:1460px;margin:0 auto;width:100%}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.title{font-size:22px;font-weight:700;letter-spacing:-.04em;line-height:1.15}
+.crumb{font-size:11px;color:var(--fg3)}
+.grow{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.pad{background:var(--pad);border-radius:14px;box-shadow:var(--raise);padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.well{background:var(--well);border-radius:12px;box-shadow:var(--recess);padding:12px 14px}
+.h{font-size:14px;font-weight:700;letter-spacing:-.03em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sub{font-size:11.5px;color:var(--fg2)}
+.muted{color:var(--fg3)}
+.lbl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3);font-weight:600;display:block;margin-bottom:6px}
+.q .lbl,.row .lbl,.kpis .lbl,.hero .lbl{margin-bottom:0}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border-radius:999px;box-shadow:var(--recess);font-size:11px;font-weight:600;color:var(--fg2);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--fg3);display:inline-block;flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--danger)}
+.dot.pulse{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.btn{padding:8px 15px;border-radius:10px;background:var(--pad);box-shadow:var(--raise-sm);font-weight:600;font-size:12.5px;transition:transform .08s;white-space:nowrap}
+.btn:hover{background:var(--pad-hover)}
+.btn:active{box-shadow:var(--press);transform:scale(.975)}
+.btn.pri{background:var(--pri-bg);color:var(--pri-fg);box-shadow:var(--pri-raise)}
+.btn.dng{background:var(--danger-bg);color:var(--danger)}
+.btn.sm{padding:5px 11px;font-size:11.5px}
+.btn[disabled]{opacity:.4;cursor:not-allowed;transform:none}
+.btn.wide{width:100%}
+.input{width:100%;padding:9px 12px;border-radius:10px;box-shadow:var(--recess);background:var(--well);color:var(--fg);border:0;outline:none;font:inherit;font-size:13px;resize:vertical}
+.input::placeholder{color:var(--fg3)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+a.lnk{color:var(--fg);text-decoration:underline;text-underline-offset:2px;word-break:break-all}
+.alert{padding:10px 14px;border-radius:12px;background:var(--danger-bg);color:var(--danger);font-weight:600;font-size:12.5px}
+
+/* KPI strip & grids */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{background:var(--pad);border-radius:14px;box-shadow:var(--raise);padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.kpi .val{font-size:24px;font-weight:800;letter-spacing:-.04em}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+
+/* sticky phase bar */
+.pbar{position:sticky;top:0;z-index:15;margin:-20px -26px 4px;padding:10px 26px;background:rgba(23,23,25,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--div);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.psteps{display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:11px;background:var(--well);box-shadow:var(--recess)}
+.ps{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;font-size:11.5px;font-weight:600;color:var(--fg3);white-space:nowrap}
+.ps em{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:10px;opacity:.75}
+.ps.done{color:var(--ok)}
+.ps.now{background:var(--pad);box-shadow:var(--raise-sm);color:var(--fg)}
+.ps.signed{background:var(--pri-bg);color:var(--pri-fg);box-shadow:var(--pri-raise)}
+.psep{color:var(--fg3);font-size:10px;opacity:.45;user-select:none}
+
+/* phase board */
+.q{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.qt{flex:1;min-width:220px}
+.phases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ph-h{font-size:12px;font-weight:700;margin-bottom:8px;display:flex;gap:8px;align-items:center;letter-spacing:.02em}
+.ph-h em{font-style:normal;font-family:'JetBrains Mono',monospace;color:var(--fg3);font-size:11px}
+.col{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;background:var(--well);box-shadow:var(--recess)}
+.ph.act .col{box-shadow:var(--recess),0 0 0 1px rgba(241,239,233,.2)}
+.node{padding:9px 11px;border-radius:11px;background:var(--pad);box-shadow:var(--raise-sm);display:flex;flex-direction:column;gap:1px}
+.node b{font-size:12.5px}
+.node span{color:var(--fg2);font-size:11px}
+.node.done{opacity:.86}
+.node.run{box-shadow:var(--raise-sm),0 0 0 1px rgba(159,211,176,.55)}
+.node.ant{background:#0b0b0c;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 6px 14px -6px #000;border:1px solid rgba(255,255,255,.1)}
+.node.ant b::before{content:"\25B2  ";color:var(--danger);font-size:8px;vertical-align:1px}
+.node.gate{background:var(--pri-bg);color:var(--pri-fg);box-shadow:var(--pri-raise)}
+.node.gate span{color:#35322e}
+.node.gate.done{opacity:1;background:#d6d3cb}
+.node.gate.wait{box-shadow:var(--pri-raise),0 0 0 2px rgba(227,194,122,.75)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;color:var(--fg3);font-size:11.5px;align-items:center;margin-top:12px;padding-left:4px}
+.sw{width:13px;height:13px;border-radius:4px;display:inline-block;vertical-align:-2px;margin-right:6px;background:var(--pad);box-shadow:var(--raise-sm)}
+.sw.ant{background:#0b0b0c;border:1px solid rgba(255,255,255,.2);box-shadow:none}
+.sw.gate{background:var(--pri-bg);box-shadow:none}
+
+.tabs{display:inline-flex;padding:4px;border-radius:12px;box-shadow:var(--recess);gap:2px;align-self:flex-start}
+.tab{padding:6px 16px;border-radius:9px;color:var(--fg2);font-weight:600;font-size:12.5px}
+.tab.on{background:var(--pad);box-shadow:var(--raise-sm);color:var(--fg)}
+
+/* feed */
+.feed-pad{padding:0;gap:0;overflow:hidden}
+.feed-h{padding:14px 16px;border-bottom:1px solid var(--div);display:flex;align-items:center;gap:10px}
+.feed{padding:14px 16px;display:flex;flex-direction:column;gap:14px;max-height:62vh;min-height:280px;overflow:auto}
+.msg{display:flex;flex-direction:column;gap:6px}
+.msg .who{font-size:11px;font-weight:700;color:var(--fg2);display:flex;gap:8px;align-items:center}
+.msg .who .t{font-weight:500;color:var(--fg3)}
+.bubble{align-self:flex-end;max-width:85%;background:var(--pad-hover);box-shadow:var(--raise-sm);padding:9px 13px;border-radius:14px 14px 4px 14px;white-space:pre-wrap;word-break:break-word}
+.md{word-break:break-word}
+.md p{margin:0 0 8px}.md p:last-child{margin:0}
+.md ul,.md ol{margin:4px 0 8px;padding-left:20px}
+.md code{font-family:'JetBrains Mono',monospace;font-size:11.5px;background:var(--well);padding:1px 5px;border-radius:5px;box-shadow:var(--recess)}
+.md strong{font-weight:700}
+.md h4{font-size:13px;margin:8px 0 4px}
+.tools{display:flex;flex-wrap:wrap;gap:6px}
+.tchip{display:inline-flex;gap:6px;align-items:center;padding:3px 9px;border-radius:8px;background:var(--well);box-shadow:var(--recess);font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--fg2);max-width:100%}
+.tchip.err{color:var(--danger)}
+details.tool{width:100%}
+details.tool summary{list-style:none;cursor:pointer;outline:none;display:inline-flex}
+details.tool summary:focus-visible{outline:1.5px solid var(--fg2);outline-offset:2px;border-radius:8px}
+details.tool summary::-webkit-details-marker{display:none}
+details.tool pre{margin-top:6px;padding:10px;border-radius:10px;background:var(--well);box-shadow:var(--recess);font-size:10.5px;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto;color:var(--fg2);font-family:'JetBrains Mono',monospace}
+.agents{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.ag{padding:10px 12px;border-radius:12px;background:var(--pad-hover);box-shadow:var(--raise-sm);display:flex;flex-direction:column;gap:5px;min-width:0}
+.ag.ant{background:#0b0b0c;border:1px solid rgba(255,255,255,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.ag-h{display:flex;gap:6px;align-items:center;font-weight:700;font-size:12px}
+.ag-task{font-size:11.5px;color:var(--fg2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ag-act{font-size:11px;color:var(--fg2);font-family:'JetBrains Mono',monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag details summary{font-size:11px;color:var(--fg2);cursor:pointer}
+.ag details .md{font-size:12px;margin-top:6px}
+.livebar{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--fg2);font-family:'JetBrains Mono',monospace}
+.qcard{padding:14px;border-radius:12px;background:var(--pri-bg);color:var(--pri-fg);box-shadow:var(--pri-raise);display:flex;flex-direction:column;gap:10px}
+.qcard .opt{padding:6px 11px;border-radius:9px;background:#dad7cf;font-weight:600;font-size:12px;color:#171719}
+.qcard .opt.on{background:#171719;color:#efede8}
+.qcard .input{background:#e2dfd8;color:#171719;box-shadow:inset 0 1.5px 3px rgba(28,26,24,.14)}
+.qcard .input::placeholder{color:#5e5a54}
+.qcard .btn{background:#dad7cf;color:#171719;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 1px 2px rgba(0,0,0,.15)}
+.qcard .btn:hover{background:#cfccc3}
+.qcard .btn.qpri{background:#171719;color:#f4f2ec;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.qcard .btn.qpri:hover{background:#27272b}
+.composer{border-top:1px solid var(--div);padding:12px 14px;display:flex;gap:10px;align-items:flex-end}
+.composer textarea{min-height:42px;max-height:160px;resize:none;overflow-y:auto}
+.empty{padding:26px 10px;text-align:center;color:var(--fg3);font-size:12.5px}
+
+.gate-pad .h{font-size:15px}
+.list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.obj{padding:10px 12px;border-radius:12px;box-shadow:var(--recess);background:var(--well);display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.finding{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--div)}
+.finding:first-of-type{border-top:0}
+details.f-row{border-top:1px solid var(--div);padding:0}
+details.f-row:first-of-type{border-top:0}
+details.f-row summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 6px;border-radius:8px;transition:background .1s}
+details.f-row summary::-webkit-details-marker{display:none}
+details.f-row summary:hover{background:var(--pad-hover)}
+details.f-row .f-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+details.f-row[open] .f-txt{white-space:normal}
+details.f-row .f-body{padding:2px 10px 12px 10px;display:flex;flex-direction:column;gap:6px}
+.f-counts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.f-cnt{background:var(--well);box-shadow:var(--recess);border-radius:10px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.f-cnt:hover{background:var(--pad-hover)}
+.f-cnt b{font-size:18px;letter-spacing:-.03em}
+.f-cnt span{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--fg3);font-weight:600}
+.tag{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:6px;box-shadow:var(--recess);height:fit-content;white-space:nowrap}
+.t-supported{color:var(--ok)}.t-possible{color:var(--warn)}.t-contradicted{color:var(--danger)}.t-gap{color:var(--fg3)}
+.cite{font-size:10.5px;color:var(--fg3);margin-top:4px;word-break:break-all;font-family:'JetBrains Mono',monospace}
+.cite q{color:var(--fg2)}
+table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
+.tb th{text-align:left;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3);padding:8px 10px;font-weight:600}
+.tb td{padding:10px;border-top:1px solid var(--div);vertical-align:top}
+.log{font-size:11.5px;line-height:1.65;display:flex;flex-direction:column;gap:8px;max-height:66vh;overflow:auto;padding:12px;border-radius:12px;background:var(--well);box-shadow:var(--recess);font-family:'JetBrains Mono',monospace}
+.gl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;box-shadow:var(--recess);background:var(--well);font-size:12.5px;justify-content:space-between}
+.gl .sub{flex-basis:100%}
+
+/* graph & bars */
+.graph-box{background:var(--well);border-radius:14px;box-shadow:var(--recess);overflow:hidden;position:relative;min-height:420px}
+.graph-box svg{width:100%;height:420px;display:block}
+.g-node{cursor:pointer}
+.g-node text{fill:var(--fg2);font:10.5px 'JetBrains Mono',monospace;pointer-events:none}
+.bar-track{height:8px;border-radius:6px;background:var(--well);box-shadow:var(--recess);overflow:hidden;flex:1}
+.bar-fill{height:100%;background:var(--pri-bg);border-radius:6px}
+
+/* intake & skills */
+.intake{max-width:780px;margin:0 auto;width:100%}
+.hero{display:flex;flex-direction:column;gap:6px;padding:4px 2px}
+.hero h1{font-size:26px;letter-spacing:-.045em;font-weight:800}
+.steps4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.steps4 .node b{font-size:12px}
+.skills{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.sk{text-align:left;align-items:flex-start}
+.sk:hover{background:var(--pad-hover)}
+.skbody{white-space:pre-wrap;font-size:12.5px;color:var(--fg2);font-family:'JetBrains Mono',monospace;line-height:1.6}
+
+/* ceramic dropdown */
+.dd{position:relative}
+.dd-btn{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 11px;border-radius:10px;background:var(--pad);box-shadow:var(--raise-sm);font-size:12px;text-align:left}
+.dd-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-menu{position:absolute;top:calc(100% + 6px);left:0;right:0;max-height:320px;overflow:auto;background:var(--pad);border-radius:12px;box-shadow:var(--raise);padding:6px;z-index:30;display:none}
+.dd.up .dd-menu{top:auto;bottom:calc(100% + 6px)}
+.dd.open .dd-menu{display:block}
+.dd-g{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3);padding:8px 8px 3px;font-weight:600}
+.dd-i{display:block;width:100%;text-align:left;padding:7px 9px;border-radius:8px;font-size:12px;color:var(--fg2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-i:hover,.dd-i.on{background:var(--pad-hover);color:var(--fg)}
+
+/* dialog */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.64);display:none;place-items:center;z-index:40;padding:20px}
+.modal-bg.open{display:grid}
+.modal{width:100%;max-width:540px;background:var(--pad);border-radius:16px;box-shadow:var(--raise);padding:20px;display:flex;flex-direction:column;gap:12px}
+
+.toast{position:fixed;bottom:18px;right:18px;display:flex;flex-direction:column;gap:8px;z-index:50}
+.toast div{padding:10px 14px;border-radius:12px;background:var(--pad);box-shadow:var(--raise);font-size:12.5px;max-width:420px}
+.toast div.err{background:var(--danger-bg);color:var(--danger)}
+
+@media (max-width:1180px){.split,.grid2{grid-template-columns:1fr}.phases,.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.app{grid-template-columns:1fr}.rail{display:none}.steps4,.grid3{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">
+      <div class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/><path d="M11 8v6M8 11h6" stroke-width="1.6"/></svg></div>
+      <div><b>Unjess OSINT</b><small>Investigation harness</small></div>
+    </div>
+
+    <div class="field-s">
+      <label>Target workspace</label>
+      <div class="ws-row">
+        <div class="dd" id="dd-ws">
+          <button class="dd-btn" onclick="toggleDD('dd-ws')"><span id="dd-ws-label">All targets</span><span class="muted">&#9662;</span></button>
+          <div class="dd-menu" id="dd-ws-menu"></div>
+        </div>
+        <button class="icon-btn" title="New target workspace" onclick="openWSModal()">+</button>
+      </div>
+    </div>
+
+    <button class="btn pri wide" style="margin-top:4px" onclick="showIntake()">+ New investigation</button>
+
+    <div class="sec">Workspace</div>
+    <button class="nav" id="nav-dashboard" onclick="go('dashboard')">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>
+      Dashboard</button>
+    <button class="nav" id="nav-correlate" onclick="go('correlate')">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4"/></svg>
+      Entity correlation</button>
+    <button class="nav" id="nav-breach" onclick="go('breach')">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4v5c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>
+      Breach analytics</button>
+    <button class="nav" id="nav-payment" onclick="go('payment')">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h18M5 10v8M9 10v8M15 10v8M19 10v8M2 18h20M12 3l9 5H3z"/></svg>
+      Bank &amp; payment intel</button>
+    <button class="nav" id="nav-usage" onclick="go('usage')">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>
+      Usage</button>
+    <button class="nav" id="nav-skills" onclick="go('skills')">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 19V5"/></svg>
+      Skill library</button>
+
+    <div class="sec"><span>Cases</span><span class="mono" id="cases-count">0</span></div>
+    <div class="cases" id="cases"></div>
+
+    <div class="rail-foot">
+      <div class="field-s"><label>Investigator</label><input id="op-name" class="input" placeholder="your name (recorded)" onchange="setOp(this.value)"></div>
+      <div class="field-s"><label>Model &amp; agents</label>
+        <div class="ws-row">
+          <div class="dd up" id="dd-model"><button class="dd-btn mono" onclick="toggleDD('dd-model')"><span id="dd-model-label">loading...</span><span class="muted">&#9662;</span></button><div class="dd-menu" id="dd-model-menu"></div></div>
+          <button class="icon-btn" title="Agent model &amp; concurrency" onclick="openModelModal()" style="font-size:13px">&#9881;</button>
+        </div>
+        <div class="sub muted mono" id="agent-conc-hint" style="font-size:10px"></div>
+      </div>
+      <div class="sub muted mono" id="data-dir" style="font-size:10px;word-break:break-all"></div>
+    </div>
+  </aside>
+  <main class="main"><div class="scroll" id="scroll"><div class="wrap" id="view"></div></div></main>
+</div>
+
+<!-- New / Edit Target Workspace modal -->
+<div class="modal-bg" id="ws-modal" onclick="if(event.target===this)closeWSModal()">
+  <div class="modal">
+    <div class="row"><div class="h" id="ws-m-title">New target workspace</div><span class="grow"></span><button class="btn sm" onclick="closeWSModal()">Close</button></div>
+    <div class="sub">Group every case, identifier, entity link and note for one target in its own workspace.</div>
+    <div><div class="lbl">Target name</div><input id="ws-m-name" class="input" placeholder="e.g. Acme Vendor Holdings / example-vendor.com"></div>
+    <div><div class="lbl">Target type</div>
+      <div class="row" id="ws-m-kinds"></div>
+    </div>
+    <div><div class="lbl">Description</div><textarea id="ws-m-desc" class="input" rows="2" placeholder="Why this target is being investigated and any context"></textarea></div>
+    <div><div class="lbl">Known identifiers (one per line: domain, IP, email, @username, IBAN, BIC, BTC/ETH)</div>
+      <textarea id="ws-m-ids" class="input mono" rows="4" placeholder="example-vendor.com&#10;info@example-vendor.com&#10;DE89370400440532013000"></textarea></div>
+    <div class="row"><button class="btn pri" onclick="saveWSModal()">Save workspace</button><button class="btn" onclick="closeWSModal()">Cancel</button></div>
+  </div>
+</div>
+
+<!-- Agent model & concurrency modal -->
+<div class="modal-bg" id="model-modal" onclick="if(event.target===this)closeModelModal()">
+  <div class="modal">
+    <div class="row"><div class="h">Model &amp; agent execution</div><span class="grow"></span><button class="btn sm" onclick="closeModelModal()">Close</button></div>
+    <div class="sub">Choose separate models for the Lead investigator and Specialist agents (collectors, opposing counsel, verifier), and control how many agents run at once.</div>
+    <div><div class="lbl">Lead investigator model</div>
+      <div class="dd" id="dd-m-lead"><button class="dd-btn mono" onclick="toggleDD('dd-m-lead')"><span id="dd-m-lead-label">default</span><span class="muted">&#9662;</span></button><div class="dd-menu" id="dd-m-lead-menu"></div></div>
+    </div>
+    <div><div class="lbl">Specialist agents model</div>
+      <div class="dd" id="dd-m-agent"><button class="dd-btn mono" onclick="toggleDD('dd-m-agent')"><span id="dd-m-agent-label">Same as lead</span><span class="muted">&#9662;</span></button><div class="dd-menu" id="dd-m-agent-menu"></div></div>
+    </div>
+    <div><div class="lbl">Agent concurrency</div>
+      <div class="row" id="m-conc-opts"></div>
+      <div class="sub muted" style="margin-top:6px" id="m-conc-note">Auto runs 1 agent at a time for local models (Ollama, llama.cpp, LM Studio) and up to 3 in parallel for cloud models.</div>
+    </div>
+    <div class="row"><button class="btn pri" onclick="saveModelModal()">Save settings</button><button class="btn" onclick="closeModelModal()">Cancel</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const S = {
+  workspaces: [], wsId: '', cases: [], caseId: null,
+  view: 'dashboard', tab: 'investigation',
+  data: null, live: null, transcript: [], custody: null, verify: null,
+  graph: null, graphType: '', graphSel: null,
+  breach: null, payment: null, payCheck: null, usage: null,
+  skills: [], skill: null, skillQ: '',
+  models: [], settings: {}, answers: {}, dataDir: '', notes: '',
+  wsModalEdit: null, wsModalKind: 'organisation',
+  findFilter: '', findQ: '', modalSet: {}
+};
+const WS_KINDS = ['organisation', 'person', 'domain', 'infrastructure', 'other'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const short = h => h ? String(h).slice(0, 12) : '';
+const op = () => { try { return localStorage.getItem('uo_operator') || ''; } catch (e) { return ''; } };
+function setOp(v) { try { localStorage.setItem('uo_operator', v.trim()); } catch (e) {} }
+const fmtNum = n => Number(n || 0).toLocaleString();
+const fmtBytes = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b > 1024 ? (b / 1024).toFixed(1) + ' KB' : (b || 0) + ' B');
+
+function toast(msg, err) {
+  const d = document.createElement('div');
+  if (err) d.className = 'err';
+  d.textContent = msg;
+  $('toast').appendChild(d);
+  setTimeout(() => d.remove(), err ? 7000 : 3500);
+}
+async function api(path, body) {
+  const opts = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const r = await fetch(path, opts);
+  let j = null;
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    const e = new Error((j && j.error) || ('Request failed (' + r.status + ')'));
+    e.rule = j && j.rule;
+    throw e;
+  }
+  return j;
+}
+function failMsg(e) { return e.rule ? ('Blocked (' + e.rule + '): ' + e.message) : e.message; }
+function wsQuery() { return S.wsId ? ('?ws=' + encodeURIComponent(S.wsId)) : ''; }
+function activeWS() { return S.workspaces.find(w => w.id === S.wsId) || null; }
+
+function put(id, html) {
+  const el = $(id);
+  if (!el || el._h === html) return;
+  const a = document.activeElement;
+  if (a && el.contains(a) && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT')) return;
+  el._h = html;
+  el.innerHTML = html;
+}
+function md(text) {
+  const lines = esc(text || '').split('\n');
+  let out = '', list = null, para = [];
+  const inline = s => s.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  const close = () => { if (list) { out += '</' + list + '>'; list = null; } };
+  const flush = () => { if (para.length) { out += '<p>' + para.map(inline).join('<br>') + '</p>'; para = []; } };
+  for (const raw of lines) {
+    const l = raw.trimEnd();
+    let m;
+    if ((m = l.match(/^\s*[-*]\s+(.*)/))) { flush(); if (list !== 'ul') { close(); out += '<ul>'; list = 'ul'; } out += '<li>' + inline(m[1]) + '</li>'; continue; }
+    if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { flush(); if (list !== 'ol') { close(); out += '<ol>'; list = 'ol'; } out += '<li>' + inline(m[1]) + '</li>'; continue; }
+    if ((m = l.match(/^#{1,4}\s+(.*)/))) { flush(); close(); out += '<h4>' + inline(m[1]) + '</h4>'; continue; }
+    if (!l.trim()) { flush(); close(); continue; }
+    close(); para.push(l);
+  }
+  flush(); close();
+  return '<div class="md">' + out + '</div>';
+}
+function chip(t, tone, pulse) { return '<span class="chip">' + (tone ? '<i class="dot ' + tone + (pulse ? ' pulse' : '') + '"></i>' : '') + esc(t) + '</span>'; }
+function fmtTime(t) { if (!t) return ''; const d = new Date(t); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+const ANT = { opposing_counsel: 1, cross_examiner: 1 };
+const ROLE_NAME = { lead: 'Lead investigator', collector: 'Collector', orchestrator: 'Orchestrator', opposing_counsel: 'Opposing counsel', cross_examiner: 'Cross-examination', verifier: 'Pack verifier', report_writer: 'Report writer' };
+
+// ------------------------------------------------------------------ dropdowns
+function toggleDD(id) {
+  document.querySelectorAll('.dd.open').forEach(d => { if (d.id !== id) d.classList.remove('open'); });
+  $(id).classList.toggle('open');
+}
+document.addEventListener('click', e => {
+  document.querySelectorAll('.dd.open').forEach(d => { if (!d.contains(e.target)) d.classList.remove('open'); });
+});
+
+// ------------------------------------------------------------------ data loaders
+async function loadWorkspaces() {
+  try {
+    const j = await api('/api/workspaces');
+    S.workspaces = j.workspaces || [];
+    S.dataDir = j.data_dir || S.dataDir;
+    if (S.wsId && !S.workspaces.some(w => w.id === S.wsId)) S.wsId = '';
+    renderWSMenu();
+  } catch (e) {}
+}
+async function loadCases() {
+  try {
+    const j = await api('/api/cases' + wsQuery());
+    S.cases = j.cases || [];
+    S.dataDir = j.data_dir || S.dataDir;
+    renderRail();
+  } catch (e) {}
+}
+async function loadCase() {
+  if (!S.caseId) return;
+  try { S.data = await api('/api/case?id=' + encodeURIComponent(S.caseId)); } catch (e) { S.data = null; toast(e.message, true); }
+}
+async function loadLive() {
+  if (!S.caseId) return;
+  try { const j = await api('/api/live?id=' + encodeURIComponent(S.caseId)); S.live = j.live; S.transcript = j.transcript || []; } catch (e) {}
+}
+async function loadCustody() {
+  if (!S.caseId) return;
+  try { S.custody = await api('/api/custody?id=' + encodeURIComponent(S.caseId) + '&limit=300'); } catch (e) {}
+}
+async function refreshCase() {
+  if (S.view !== 'case') return;
+  await Promise.all([loadCase(), loadLive(), S.tab === 'custody' ? loadCustody() : null]);
+  renderCase();
+}
+
+let tick = 0;
+setInterval(async () => {
+  if (document.hidden) return;
+  tick++;
+  const running = S.live && S.live.running;
+  if (S.view === 'case' && (running || tick % 3 === 0)) await refreshCase();
+  if (tick % 4 === 0) loadCases();
+}, 1200);
+
+// ------------------------------------------------------------------ rail & workspace switching
+function renderWSMenu() {
+  const cur = activeWS();
+  $('dd-ws-label').textContent = cur ? cur.name : 'All targets';
+  let h = '<button class="dd-i ' + (!S.wsId ? 'on' : '') + '" onclick="selectWS(\'\')">All targets</button>';
+  if (S.workspaces.length) {
+    h += '<div class="dd-g">Target workspaces</div>' + S.workspaces.map(w =>
+      '<button class="dd-i ' + (w.id === S.wsId ? 'on' : '') + '" onclick="selectWS(\'' + esc(w.id) + '\')">' + esc(w.name) + ' <span class="muted">(' + (w.case_count || 0) + ')</span></button>'
+    ).join('');
+  }
+  $('dd-ws-menu').innerHTML = h;
+}
+async function selectWS(id) {
+  S.wsId = id;
+  try { localStorage.setItem('uo_ws', id); } catch (e) {}
+  $('dd-ws').classList.remove('open');
+  renderWSMenu();
+  await loadCases();
+  if (S.view === 'case') go('dashboard');
+  else renderCurrent();
+}
+function renderRail() {
+  $('cases-count').textContent = S.cases.length;
+  const html = S.cases.length ? S.cases.map(c =>
+    '<button class="ci ' + (S.view === 'case' && c.id === S.caseId ? 'on' : '') + '" onclick="openCase(\'' + esc(c.id) + '\')">' +
+    '<b>' + esc(c.title || c.id) + '</b><span>' + (c.running ? '<i class="dot ok pulse"></i>' : '') + esc((c.phase || c.error || '').toUpperCase()) + ' &middot; ' + esc(c.id.slice(5, 18)) + '</span></button>'
+  ).join('') : '<div class="sub muted" style="padding:6px 10px">No cases in this workspace.</div>';
+  put('cases', html);
+  ['dashboard', 'correlate', 'breach', 'payment', 'usage', 'skills'].forEach(n => {
+    const el = $('nav-' + n);
+    if (el) el.classList.toggle('on', S.view === n);
+  });
+  $('data-dir').textContent = S.dataDir ? 'Data: ' + S.dataDir : '';
+}
+
+function go(v) {
+  S.view = v;
+  if (v !== 'case') S.caseId = null;
+  $('view')._h = null;
+  renderRail();
+  renderCurrent();
+}
+function renderCurrent() {
+  if (S.view === 'dashboard') renderDashboard();
+  else if (S.view === 'correlate') renderCorrelate();
+  else if (S.view === 'breach') renderBreach();
+  else if (S.view === 'payment') renderPayment();
+  else if (S.view === 'usage') renderUsage();
+  else if (S.view === 'skills') renderSkills();
+  else if (S.view === 'intake') renderIntake();
+  else if (S.view === 'case') renderCase();
+}
+
+// ------------------------------------------------------------------ workspace modal
+function openWSModal(edit) {
+  S.wsModalEdit = edit || null;
+  const w = edit ? activeWS() : null;
+  S.wsModalKind = (w && w.kind) || 'organisation';
+  $('ws-m-title').textContent = w ? ('Edit target: ' + w.name) : 'New target workspace';
+  $('ws-m-name').value = w ? w.name : '';
+  $('ws-m-desc').value = w ? (w.description || '') : '';
+  $('ws-m-ids').value = w ? (w.identifiers || []).map(i => i.value).join('\n') : '';
+  renderWSKinds();
+  $('ws-modal').classList.add('open');
+}
+function closeWSModal() { $('ws-modal').classList.remove('open'); }
+function renderWSKinds() {
+  $('ws-m-kinds').innerHTML = WS_KINDS.map(k => '<button class="btn sm ' + (S.wsModalKind === k ? 'pri' : '') + '" onclick="S.wsModalKind=\'' + k + '\';renderWSKinds()">' + k + '</button>').join('');
+}
+async function saveWSModal() {
+  const name = $('ws-m-name').value.trim();
+  const description = $('ws-m-desc').value.trim();
+  const identifiers = $('ws-m-ids').value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean).map(v => ({ type: 'auto', value: v }));
+  try {
+    let ws;
+    if (S.wsModalEdit && activeWS()) {
+      ws = await api('/api/workspace/update', { id: activeWS().id, name, kind: S.wsModalKind, description, identifiers, operator: op() });
+      toast('Target workspace updated');
+    } else {
+      ws = await api('/api/workspace/create', { name, kind: S.wsModalKind, description, identifiers, operator: op() });
+      S.wsId = ws.id;
+      try { localStorage.setItem('uo_ws', ws.id); } catch (e) {}
+      toast('Target workspace created');
+    }
+    closeWSModal();
+    await loadWorkspaces();
+    await loadCases();
+    go('dashboard');
+  } catch (e) { toast(failMsg(e), true); }
+}
+
+// ------------------------------------------------------------------ DASHBOARD
+async function renderDashboard() {
+  const w = activeWS();
+  if (w) {
+    try { const n = await api('/api/workspace/notes?id=' + encodeURIComponent(w.id)); S.notes = n.notes || ''; } catch (e) { S.notes = ''; }
+  }
+  const activeCases = S.cases.filter(c => c.phase && c.phase !== 'signed');
+  const signedCases = S.cases.filter(c => c.phase === 'signed');
+  let header = '';
+  if (w) {
+    header = '<div class="top"><div><div class="crumb mono">' + esc(w.id) + ' &middot; ' + esc(w.kind.toUpperCase()) + '</div><div class="title">' + esc(w.name) + '</div></div>' +
+      '<span class="grow"></span><button class="btn sm" onclick="openWSModal(true)">Edit target</button><button class="btn pri sm" onclick="showIntake()">+ New investigation</button></div>' +
+      (w.description ? '<div class="well sub">' + esc(w.description) + '</div>' : '');
+  } else {
+    header = '<div class="top"><div><div class="crumb">ALL TARGETS</div><div class="title">Investigation dashboard</div></div>' +
+      '<span class="grow"></span><button class="btn sm" onclick="openWSModal()">+ New target workspace</button><button class="btn pri sm" onclick="showIntake()">+ New investigation</button></div>';
+  }
+  const kpis = '<div class="kpis">' +
+    '<div class="kpi"><span class="lbl">Target workspaces</span><span class="val">' + S.workspaces.length + '</span><span class="sub muted">Isolated per subject</span></div>' +
+    '<div class="kpi"><span class="lbl">Active cases</span><span class="val">' + activeCases.length + '</span><span class="sub muted">Scope &rarr; Report</span></div>' +
+    '<div class="kpi"><span class="lbl">Signed &amp; sealed</span><span class="val">' + signedCases.length + '</span><span class="sub muted">SHA-256 locked</span></div>' +
+    '<div class="kpi"><span class="lbl">Known identifiers</span><span class="val">' + (w ? (w.identifiers || []).length : S.workspaces.reduce((a, x) => a + (x.identifiers || []).length, 0)) + '</span><span class="sub muted">Selectors on file</span></div>' +
+    '</div>';
+
+  let body = '';
+  if (w) {
+    const idList = (w.identifiers || []).length ? '<div class="row">' + w.identifiers.map(i => chip(i.type + ': ' + i.value)).join('') + '</div>'
+      : '<div class="sub muted">No identifiers added yet. Click "Edit target" to add domains, IPs, emails, handles, IBANs or wallet addresses.</div>';
+    body = '<div class="grid2">' +
+      '<div style="display:flex;flex-direction:column;gap:14px">' +
+        '<div class="pad"><div class="h">Target identifiers <span class="grow"></span><button class="btn sm" onclick="openWSModal(true)">Manage</button></div>' + idList +
+          '<div class="sub muted">Identifiers are context for this target. Each case still enforces its own approved scope.</div></div>' +
+        '<div class="pad"><div class="h">Cases on this target <span class="grow"></span><button class="btn sm pri" onclick="showIntake()">+ Open case</button></div>' + casesTable() + '</div>' +
+      '</div>' +
+      '<div class="pad"><div class="h">Investigator notes <span class="grow"></span><button class="btn sm" onclick="saveNotes()">Save notes</button></div>' +
+        '<div class="sub muted">Saved per target workspace; each save writes its SHA-256 to the workspace activity log.</div>' +
+        '<textarea id="ws-notes" class="input" rows="14" placeholder="Working notes, hypotheses, open questions...">' + esc(S.notes) + '</textarea></div>' +
+    '</div>';
+  } else {
+    const wsCards = S.workspaces.length ? '<div class="grid3">' + S.workspaces.map(x =>
+      '<button class="pad sk" onclick="selectWS(\'' + esc(x.id) + '\')">' +
+        '<div class="row" style="width:100%"><b>' + esc(x.name) + '</b><span class="grow"></span>' + chip(x.kind) + '</div>' +
+        '<div class="sub">' + esc(x.description || 'No description') + '</div>' +
+        '<div class="sub muted mono">' + (x.case_count || 0) + ' case(s) &middot; ' + (x.identifiers || []).length + ' identifier(s)</div>' +
+      '</button>').join('') + '</div>'
+      : '<div class="pad"><div class="h">No target workspaces yet</div><div class="sub">Create a workspace for each target (person, organisation, domain or infrastructure) to keep its identifiers, cases, entity graph and notes separate.</div><div class="row"><button class="btn pri" onclick="openWSModal()">+ Create first target workspace</button><button class="btn" onclick="showIntake()">Open a standalone case</button></div></div>';
+    body = '<div class="lbl">Target workspaces</div>' + wsCards +
+      '<div class="pad"><div class="h">Recent cases</div>' + casesTable() + '</div>';
+  }
+  $('view').innerHTML = header + kpis + body;
+}
+function casesTable() {
+  if (!S.cases.length) return '<div class="sub muted">No cases yet. Open an investigation to start the Scope &rarr; Collect &rarr; Challenge &rarr; Report workflow.</div>';
+  return '<table class="tb"><tr><th>Case</th><th>Phase</th><th>ID</th><th></th></tr>' + S.cases.map(c =>
+    '<tr><td><b>' + esc(c.title || c.id) + '</b></td><td>' + chip((c.phase || c.error || '').toUpperCase(), c.phase === 'signed' ? 'ok' : (c.running ? 'warn' : ''), c.running) + '</td><td class="mono sub">' + esc(c.id) + '</td><td style="text-align:right"><button class="btn sm" onclick="openCase(\'' + esc(c.id) + '\')">Open</button></td></tr>'
+  ).join('') + '</table>';
+}
+async function saveNotes() {
+  const w = activeWS(); if (!w) return;
+  try {
+    await api('/api/workspace/notes', { id: w.id, notes: $('ws-notes').value, operator: op() });
+    toast('Notes saved and hashed in workspace log');
+  } catch (e) { toast(failMsg(e), true); }
+}
+
+// ------------------------------------------------------------------ ENTITY CORRELATION
+async function renderCorrelate() {
+  $('view').innerHTML = '<div class="sub muted">Computing entity correlation graph...</div>';
+  try { S.graph = await api('/api/correlate' + wsQuery()); } catch (e) { toast(e.message, true); return; }
+  drawCorrelate();
+}
+function drawCorrelate() {
+  const g = S.graph || { entities: [], relations: [], shared: [] };
+  const w = activeWS();
+  const types = Array.from(new Set(g.entities.map(e => e.type))).sort();
+  const ents = S.graphType ? g.entities.filter(e => e.type === S.graphType || e.seed) : g.entities;
+  const shown = ents.slice(0, 48);
+  const shownSet = new Set(shown.map(e => e.id));
+  const rels = g.relations.filter(r => shownSet.has(r.from) && shownSet.has(r.to));
+
+  const W = 900, H = 420, cx = W / 2, cy = H / 2;
+  const seeds = shown.filter(e => e.seed), others = shown.filter(e => !e.seed);
+  const pos = {};
+  seeds.forEach((e, i) => {
+    const a = (i / Math.max(1, seeds.length)) * Math.PI * 2 - Math.PI / 2;
+    const r = seeds.length === 1 ? 0 : 88;
+    pos[e.id] = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+  });
+  others.forEach((e, i) => {
+    const a = (i / Math.max(1, others.length)) * Math.PI * 2 - Math.PI / 2;
+    const r = 178 + (i % 2) * 26;
+    pos[e.id] = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+  });
+  const sharedSet = new Set(g.shared || []);
+  const svgLines = rels.map(r => {
+    const a = pos[r.from], b = pos[r.to];
+    if (!a || !b) return '';
+    const hi = S.graphSel && (r.from === S.graphSel || r.to === S.graphSel);
+    return '<line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + (hi ? '#efede8' : 'rgba(241,239,233,0.16)') + '" stroke-width="' + (hi ? 1.8 : 1) + '"/>';
+  }).join('');
+  const svgNodes = shown.map(e => {
+    const p = pos[e.id]; if (!p) return '';
+    const isSh = sharedSet.has(e.id);
+    const fill = e.seed ? '#efede8' : (isSh ? '#e3c27a' : '#2c2c31');
+    const stroke = S.graphSel === e.id ? '#9fd3b0' : 'rgba(255,255,255,0.22)';
+    const rad = e.seed ? 9 : (isSh ? 8 : 6);
+    const lbl = e.value.length > 22 ? e.value.slice(0, 21) + '…' : e.value;
+    return '<g class="g-node" onclick="S.graphSel=' + JSON.stringify(e.id).replace(/"/g, '&quot;') + ';drawCorrelate()"><circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + rad + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.5"/><text x="' + (p.x + rad + 4).toFixed(1) + '" y="' + (p.y + 3.5).toFixed(1) + '">' + esc(lbl) + '</text></g>';
+  }).join('');
+
+  const sel = S.graphSel ? g.entities.find(e => e.id === S.graphSel) : null;
+  const selRels = sel ? g.relations.filter(r => r.from === sel.id || r.to === sel.id) : [];
+
+  $('view').innerHTML =
+    '<div class="top"><div><div class="crumb">' + esc(w ? w.name : 'ALL TARGETS') + '</div><div class="title">Entity correlation</div></div>' +
+      '<div class="chips">' + chip(g.entities.length + ' entities') + chip(g.relations.length + ' links') + chip((g.shared || []).length + ' shared pivots', (g.shared || []).length ? 'warn' : '') + '</div></div>' +
+    '<div class="well sub">' + esc(g.note || '') + '</div>' +
+    '<div class="row"><button class="btn sm ' + (!S.graphType ? 'pri' : '') + '" onclick="S.graphType=\'\';drawCorrelate()">All types</button>' +
+      types.map(t => '<button class="btn sm ' + (S.graphType === t ? 'pri' : '') + '" onclick="S.graphType=\'' + esc(t) + '\';drawCorrelate()">' + esc(t) + '</button>').join('') + '</div>' +
+    (g.entities.length ?
+      '<div class="split">' +
+        '<div class="pad" style="padding:12px"><div class="graph-box"><svg viewBox="0 0 900 420">' + svgLines + svgNodes + '</svg></div>' +
+          '<div class="legend"><span><i class="sw gate"></i>Scope / target seed</span><span><i class="sw" style="background:var(--warn)"></i>Shared pivot (&ge;2 subjects)</span><span><i class="sw"></i>Observed entity</span></div></div>' +
+        '<div style="display:flex;flex-direction:column;gap:14px">' +
+          (sel ? '<div class="pad"><div class="h">' + esc(sel.value) + ' ' + chip(sel.type) + (sel.seed ? chip('seed', 'ok') : '') + '</div>' +
+            '<div class="sub">Seen in ' + (sel.cases || []).length + ' case(s), ' + (sel.evidence || []).length + ' artifact(s).</div>' +
+            ((sel.subjects || []).length ? '<div class="row"><span class="lbl">Linked subjects</span>' + sel.subjects.map(x => chip(x)).join('') + '</div>' : '') +
+            '<table class="tb"><tr><th>Relation</th><th>Entity</th><th>Evidence</th></tr>' + selRels.slice(0, 20).map(r => {
+              const other = r.from === sel.id ? r.to : r.from;
+              return '<tr><td class="sub">' + esc(r.kind) + '</td><td class="mono sub">' + esc(other) + '</td><td class="mono sub"><a class="lnk" target="_blank" href="/api/evidence?id=' + encodeURIComponent(r.case) + '&sha=' + encodeURIComponent(r.evidence) + '">' + esc(short(r.evidence)) + '</a></td></tr>';
+            }).join('') + '</table></div>' : '<div class="pad"><div class="h">Inspect an entity</div><div class="sub muted">Click any node in the graph to inspect its links and source artifacts.</div></div>') +
+          '<div class="pad"><div class="h">Shared pivots</div>' +
+            ((g.shared || []).length ? g.shared.map(id => {
+              const e = g.entities.find(x => x.id === id);
+              return '<div class="gl"><button class="lnk mono" onclick="S.graphSel=' + JSON.stringify(id).replace(/"/g, '&quot;') + ';drawCorrelate()">' + esc(e ? e.value : id) + '</button>' + chip(e ? e.type : '', 'warn') + '<div class="sub">Linked to: ' + esc((e && e.subjects || []).join(', ')) + '</div></div>';
+            }).join('') : '<div class="sub muted">No entities are shared across two or more subjects yet.</div>') +
+          '</div>' +
+        '</div></div>'
+      : '<div class="pad"><div class="h">No correlated entities yet</div><div class="sub">Entities (domains, IPs, nameservers, registrars, certificates, emails, trackers, breaches, accounts, banks) are extracted automatically as collectors capture evidence in your cases.</div></div>');
+}
+
+// ------------------------------------------------------------------ BREACH ANALYTICS
+async function renderBreach() {
+  $('view').innerHTML = '<div class="sub muted">Loading breach analytics...</div>';
+  try { S.breach = await api('/api/intel/breach' + wsQuery()); } catch (e) { toast(e.message, true); return; }
+  const b = S.breach.summary || { hits: [], by_subject: {}, by_data_class: {}, artifacts: 0 };
+  const hibp = !!S.breach.hibp_configured;
+  const w = activeWS();
+  const classes = Object.entries(b.by_data_class || {}).sort((a, c) => c[1] - a[1]);
+  $('view').innerHTML =
+    '<div class="top"><div><div class="crumb">' + esc(w ? w.name : 'ALL TARGETS') + '</div><div class="title">Breach analytics</div></div>' +
+      '<div class="chips">' + chip(b.hits.length + ' exposure(s)', b.hits.length ? 'warn' : '') + chip(b.artifacts + ' artifact(s)') + chip(hibp ? 'HIBP key configured' : 'HIBP unconfigured (LeakCheck public)', hibp ? 'ok' : '') + '</div></div>' +
+    '<div class="well sub">' + esc(b.note || '') + '</div>' +
+    '<div class="pad"><div class="h">Provider key (optional)</div>' +
+      '<div class="sub">Domain breach lookups are free on Have I Been Pwned. Account (email) lookups use HIBP when a key is configured, or LeakCheck public otherwise. Keys are stored with owner-only permissions and never logged.</div>' +
+      '<div class="row"><input id="hibp-key" type="password" class="input mono" style="max-width:380px" placeholder="' + (hibp ? 'HIBP key is saved (enter new key to replace)' : 'Paste HIBP API key') + '"><button class="btn pri sm" onclick="saveHIBP(false)">Save key</button>' + (hibp ? '<button class="btn dng sm" onclick="saveHIBP(true)">Clear</button>' : '') + '</div></div>' +
+    (b.hits.length ?
+      '<div class="split">' +
+        '<div class="pad"><div class="h">Captured breach exposures</div>' +
+          '<table class="tb"><tr><th>Subject</th><th>Breach</th><th>Date</th><th>Data classes</th><th>Source</th><th>Evidence</th></tr>' +
+          b.hits.map(h => '<tr><td class="mono">' + esc(h.subject) + '</td><td><b>' + esc(h.breach_name) + '</b></td><td class="mono sub">' + esc(h.breach_date || '—') + '</td><td class="sub">' + esc((h.data_classes || []).join(', ') || '—') + '</td><td>' + chip(h.source) + '</td><td class="mono sub"><a class="lnk" target="_blank" href="/api/evidence?id=' + encodeURIComponent(h.case_id) + '&sha=' + encodeURIComponent(h.evidence_sha256) + '">' + esc(short(h.evidence_sha256)) + '</a></td></tr>').join('') +
+          '</table></div>' +
+        '<div class="pad"><div class="h">Exposed data classes</div>' +
+          (classes.length ? classes.map(([k, v]) => '<div class="gl"><span>' + esc(k) + '</span>' + chip(String(v)) + '</div>').join('') : '<div class="sub muted">No data classes reported.</div>') +
+        '</div></div>'
+      : '<div class="pad"><div class="h">No breach artifacts captured yet</div><div class="sub">To run breach analytics on a target, open a case with the target email or domain in scope, approve a plan containing a <code>breach</code> check, and let the collector run <code>osint_breach</code>.</div></div>');
+}
+async function saveHIBP(clear) {
+  const v = clear ? '' : ($('hibp-key').value || '').trim();
+  if (!clear && !v) { toast('Enter a key first', true); return; }
+  try { await api('/api/keys', { hibp: v, clear }); toast(clear ? 'HIBP key cleared' : 'HIBP key saved'); renderBreach(); } catch (e) { toast(e.message, true); }
+}
+
+// ------------------------------------------------------------------ BANK & PAYMENT INTEL
+async function renderPayment() {
+  $('view').innerHTML = '<div class="sub muted">Loading bank &amp; payment intel...</div>';
+  try { S.payment = await api('/api/intel/payment' + wsQuery()); } catch (e) { toast(e.message, true); return; }
+  drawPayment();
+}
+function drawPayment() {
+  const p = S.payment || { items: [], note: '' };
+  const w = activeWS();
+  const ck = S.payCheck;
+  $('view').innerHTML =
+    '<div class="top"><div><div class="crumb">' + esc(w ? w.name : 'ALL TARGETS') + '</div><div class="title">Bank &amp; payment intel</div></div>' +
+      '<div class="chips">' + chip(p.items.length + ' captured item(s)') + chip('Full card numbers blocked', 'ok') + '</div></div>' +
+    '<div class="well sub">' + esc(p.note || '') + '</div>' +
+    '<div class="pad"><div class="h">Offline IBAN / BIC structural check <span class="sub muted">(local only, zero network requests)</span></div>' +
+      '<div class="row"><input id="pay-in" class="input mono" style="max-width:420px" placeholder="Enter an IBAN or BIC/SWIFT code" onkeydown="if(event.key===\'Enter\')runPayCheck()"><button class="btn pri sm" onclick="runPayCheck()">Check structure</button></div>' +
+      (ck ? '<div class="well mono" style="font-size:12px;white-space:pre-wrap">' + esc(JSON.stringify(ck.result, null, 2)) + '</div>' : '') + '</div>' +
+    (p.items.length ?
+      '<div class="pad"><div class="h">Captured payment &amp; crypto artifacts</div>' +
+        '<table class="tb"><tr><th>Type</th><th>Identifier</th><th>Summary</th><th>Case</th><th>Evidence</th></tr>' +
+        p.items.map(i => '<tr><td>' + chip(i.kind) + '</td><td class="mono">' + esc(i.subject) + '</td><td>' + esc(i.summary) + '</td><td><button class="lnk mono sub" onclick="openCase(\'' + esc(i.case_id) + '\')">' + esc(i.case_id) + '</button></td><td class="mono sub"><a class="lnk" target="_blank" href="/api/evidence?id=' + encodeURIComponent(i.case_id) + '&sha=' + encodeURIComponent(i.evidence_sha256) + '">' + esc(short(i.evidence_sha256)) + '</a></td></tr>').join('') +
+        '</table></div>'
+      : '<div class="pad"><div class="h">No payment or blockchain artifacts yet</div><div class="sub">Approve a case plan containing a <code>payment</code> check (IBAN, BIC/SWIFT or 6–8 digit card BIN) or a <code>crypto</code> check (Bitcoin or Ethereum address). Results appear here with their SHA-256 hashes.</div></div>');
+}
+async function runPayCheck() {
+  const v = ($('pay-in').value || '').trim(); if (!v) return;
+  try { S.payCheck = await api('/api/intel/payment/check', { value: v }); drawPayment(); } catch (e) { toast(e.message, true); }
+}
+
+// ------------------------------------------------------------------ USAGE
+async function renderUsage() {
+  $('view').innerHTML = '<div class="sub muted">Loading usage...</div>';
+  try { S.usage = await api('/api/usage' + wsQuery()); } catch (e) { toast(e.message, true); return; }
+  const u = S.usage || { total: {}, by_role: {}, by_model: {}, by_day: [], network: { artifacts_by_kind: {} }, recent: [] };
+  const t = u.total || {}, n = u.network || {};
+  const w = activeWS();
+  const roles = Object.entries(u.by_role || {}).sort((a, b) => (b[1].tokens_in + b[1].tokens_out) - (a[1].tokens_in + a[1].tokens_out));
+  const models = Object.entries(u.by_model || {}).sort((a, b) => b[1].calls - a[1].calls);
+  const maxRole = Math.max(1, ...roles.map(([, v]) => (v.tokens_in || 0) + (v.tokens_out || 0)));
+  const kinds = Object.entries(n.artifacts_by_kind || {}).sort((a, b) => b[1] - a[1]);
+
+  $('view').innerHTML =
+    '<div class="top"><div><div class="crumb">' + esc(w ? w.name : 'ALL TARGETS') + '</div><div class="title">Usage &amp; guardrail telemetry</div></div></div>' +
+    '<div class="kpis">' +
+      '<div class="kpi"><span class="lbl">Model calls</span><span class="val">' + fmtNum(t.calls) + '</span><span class="sub muted">' + Number(t.model_seconds || 0).toFixed(1) + 's total</span></div>' +
+      '<div class="kpi"><span class="lbl">Tokens (in / out)</span><span class="val">' + fmtNum((t.tokens_in || 0) + (t.tokens_out || 0)) + '</span><span class="sub muted">' + fmtNum(t.tokens_in) + ' in &middot; ' + fmtNum(t.tokens_out) + ' out</span></div>' +
+      '<div class="kpi"><span class="lbl">Evidence captured</span><span class="val">' + fmtNum(n.artifacts) + '</span><span class="sub muted">' + fmtBytes(n.bytes) + ' hashed</span></div>' +
+      '<div class="kpi"><span class="lbl">Guardrail blocks</span><span class="val" style="color:' + (n.guardrail_blocks ? 'var(--danger)' : 'var(--fg)') + '">' + fmtNum(n.guardrail_blocks) + '</span><span class="sub muted">' + fmtNum(n.tool_calls) + ' tool calls logged</span></div>' +
+    '</div>' +
+    '<div class="grid2">' +
+      '<div class="pad"><div class="h">Tokens by agent role</div>' +
+        (roles.length ? roles.map(([k, v]) => {
+          const tot = (v.tokens_in || 0) + (v.tokens_out || 0);
+          return '<div class="gl"><span style="min-width:130px">' + esc(ROLE_NAME[k] || k) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + Math.max(4, Math.round(tot / maxRole * 100)) + '%"></div></div><span class="mono sub">' + fmtNum(tot) + '</span></div>';
+        }).join('') : '<div class="sub muted">No model calls recorded yet.</div>') + '</div>' +
+      '<div class="pad"><div class="h">By model &amp; collector kind</div>' +
+        (models.length ? '<table class="tb"><tr><th>Model</th><th>Calls</th><th>Tokens</th></tr>' + models.map(([k, v]) => '<tr><td class="mono">' + esc(k || 'default') + '</td><td>' + v.calls + '</td><td class="mono sub">' + fmtNum((v.tokens_in || 0) + (v.tokens_out || 0)) + '</td></tr>').join('') + '</table>' : '<div class="sub muted">No model calls recorded yet.</div>') +
+        (kinds.length ? '<div class="lbl" style="margin-top:6px">Artifacts by collector</div><div class="row">' + kinds.map(([k, v]) => chip(k + ': ' + v)).join('') + '</div>' : '') +
+      '</div>' +
+    '</div>';
+}
+
+// ------------------------------------------------------------------ SKILL LIBRARY
+async function renderSkills() {
+  if (!S.skills.length) { try { S.skills = (await api('/api/skills')).skills || []; } catch (e) {} }
+  if (S.skill) {
+    const s = S.skills.find(x => x.name === S.skill);
+    $('view').innerHTML = '<div class="row"><button class="btn sm" onclick="S.skill=null;renderSkills()">&larr; Skill library</button></div>' +
+      '<div class="pad"><div class="h">' + esc(s.name) + ' ' + chip(s.category || 'OSINT') + '</div><div class="sub">' + esc(s.description) + '</div>' +
+      '<div class="row">' + (s.triggers || []).map(t => chip(t)).join('') + '</div><div class="well skbody">' + esc(s.body) + '</div></div>';
+    return;
+  }
+  const q = (S.skillQ || '').toLowerCase();
+  const list = q ? S.skills.filter(s => (s.name + ' ' + s.description + ' ' + (s.triggers || []).join(' ')).toLowerCase().includes(q)) : S.skills;
+  $('view').innerHTML = '<div class="top"><div><div class="crumb">SKILL LIBRARY</div><div class="title">Focused investigative procedures</div></div>' + chip(S.skills.length + ' skills') + '</div>' +
+    '<div class="sub">Each skill gives an agent a role, a procedure, rules and an output format. Collectors load the skill matching their task; antagonists always carry theirs.</div>' +
+    '<input class="input" style="max-width:420px" placeholder="Search skills (domain, breach, iban, username, opposing counsel...)" value="' + esc(S.skillQ) + '" oninput="S.skillQ=this.value;renderSkills()">' +
+    '<div class="skills">' + list.map(s => '<button class="pad sk" onclick="S.skill=\'' + esc(s.name) + '\';renderSkills()"><div class="h">' + esc(s.name.replace(/^osint-/, '').replace(/-/g, ' ')) + '</div><div class="sub">' + esc(s.description) + '</div></button>').join('') + '</div>';
+}
+
+// ------------------------------------------------------------------ INTAKE
+function showIntake() { S.view = 'intake'; S.caseId = null; $('view')._h = null; renderRail(); renderIntake(); }
+function renderIntake() {
+  const w = activeWS();
+  const preScope = w ? (w.identifiers || []).map(i => i.value).join(', ') : '';
+  $('view').innerHTML = '<div class="intake wrap" style="padding:6px 0">' +
+    '<div class="hero"><div class="lbl">New investigation' + (w ? (' &middot; ' + esc(w.name)) : '') + '</div><h1>What do you need to establish?</h1>' +
+    '<div class="sub">Describe it in plain language. You state the legal basis and the scope; agents cannot invent either. Nothing is collected until you approve the plan.</div></div>' +
+    '<div class="steps4">' +
+      '<div class="node"><b>01 Scope</b><span>Question, basis, plan</span></div>' +
+      '<div class="node"><b>02 Collect</b><span>One collector per identifier</span></div>' +
+      '<div class="node ant"><b>03 Challenge</b><span>Opposing counsel attacks</span></div>' +
+      '<div class="node gate"><b>04 Report</b><span>You sign, case is sealed</span></div>' +
+    '</div>' +
+    '<div class="pad">' +
+      '<div><div class="lbl">Question</div><textarea id="in-q" class="input" rows="3" placeholder="e.g. Is example-vendor.com operated by the same organisation as shop-example.net?"></textarea></div>' +
+      '<div><div class="lbl">Legal basis / authorisation</div><textarea id="in-b" class="input" rows="2" placeholder="e.g. Vendor due-diligence review authorised by the client under engagement ref. ..."></textarea></div>' +
+      '<div><div class="lbl">Scope: domains, hosts, IPs, emails, @usernames, IBANs, wallets — or * / all for open scope</div><input id="in-s" class="input mono" value="' + esc(preScope) + '" placeholder="example-vendor.com, info@example-vendor.com (or * for open scope)"></div>' +
+      '<div><div class="lbl">Case title (optional)</div><input id="in-t" class="input"></div>' +
+      '<div class="row"><button class="btn pri" id="in-go" onclick="submitIntake()">Open case and draft the plan</button><span class="sub muted">Passive, public sources only. Every action is hash-chained into the custody log.</span></div>' +
+    '</div></div>';
+}
+async function submitIntake() {
+  const v = id => ($(id).value || '').trim();
+  const b = $('in-go'); b.disabled = true;
+  try {
+    const c = await api('/api/case/open', { workspace: S.wsId, title: v('in-t'), question: v('in-q'), legal_basis: v('in-b'), scope: v('in-s').split(/[\s,;]+/).filter(Boolean), name: op() });
+    await loadWorkspaces();
+    await loadCases();
+    await openCase(c.case_id);
+    toast('Case opened. The lead investigator is drafting the plan.');
+  } catch (e) { toast(failMsg(e), true); b.disabled = false; }
+}
+
+// ------------------------------------------------------------------ CASE VIEW
+async function openCase(id) {
+  S.view = 'case'; S.caseId = id; S.tab = 'investigation'; S.custody = null; S.verify = null; S.data = null; S.live = null; S.transcript = [];
+  $('view')._h = null;
+  renderRail();
+  $('view').innerHTML = '<div class="sub muted">Loading case...</div>';
+  await refreshCase();
+  const f = $('feed'); if (f) f.scrollTop = f.scrollHeight;
+}
+function phaseBoard(c, live) {
+  const ph = c.phase, order = ['scope', 'collect', 'challenge', 'report', 'signed'], at = order.indexOf(ph);
+  const agents = (live && live.agents) || [];
+  const runningRole = r => live && live.running && agents.some(a => a.role === r && a.status === 'running');
+  const nEv = (c.evidence || []).length, nCl = (c.claims || []).length, open = c.open_objections || 0;
+  const node = (k, t, s, st) => '<div class="node ' + k + ' ' + (st || '') + '"><b>' + esc(t) + '</b><span>' + esc(s) + '</span></div>';
+  const col = (n, name, i, nodes) => '<div class="ph ' + (at === i ? 'act' : '') + '"><div class="ph-h"><em>' + n + '</em>' + name + (at > i || ph === 'signed' ? ' ' + chip('done', 'ok') : (at === i ? ' ' + chip('now', 'warn') : '')) + '</div><div class="col">' + nodes.join('') + '</div></div>';
+  return '<div class="phases">' +
+    col('01', 'SCOPE', 0, [
+      node('', 'Intake', 'Question and legal basis', 'done'),
+      node('', 'Investigation plan', (c.plan || []).length ? c.plan.length + ' check(s)' : 'What to check, in order', (c.plan || []).length ? 'done' : (ph === 'scope' && live && live.running ? 'run' : '')),
+      node('gate', 'Approve the plan', c.plan_approved ? 'Approved by ' + (c.approved_by || '').replace('user:', '') : 'You decide', c.plan_approved ? 'done' : ((c.plan || []).length ? 'wait' : ''))]) +
+    col('02', 'COLLECT', 1, [
+      node('', 'Collector agents', nEv + ' artifact(s), ' + nCl + ' finding(s)', runningRole('collector') ? 'run' : (at > 1 ? 'done' : '')),
+      node('', 'Pack verifier', 'Re-checks the evidence', runningRole('verifier') ? 'run' : ''),
+      node('', 'Orchestrator', (c.next_checks_proposed || []).length ? c.next_checks_proposed.length + ' next check(s) proposed' : 'Proposes the next checks', runningRole('orchestrator') ? 'run' : '')]) +
+    col('03', 'CHALLENGE', 2, [
+      node('gate', 'Choose next checks', 'You decide', ph === 'challenge' && c.challenge_review_current && !open ? 'wait' : ''),
+      node('ant', 'Opposing counsel', c.challenge_review_current ? 'Review complete' : 'Attacks every finding', runningRole('opposing_counsel') ? 'run' : (c.challenge_review_current ? 'done' : '')),
+      node('gate', 'Rule on objections', open ? open + ' waiting for you' : 'You decide', open ? 'wait' : '')]) +
+    col('04', 'REPORT', 3, [
+      node('', 'Report writer', (c.reports || []).length ? c.reports.length + ' draft(s)' : 'Facts with sources only', runningRole('report_writer') ? 'run' : ((c.reports || []).length ? 'done' : '')),
+      node('ant', 'Cross-examination', c.cross_exam_current ? 'Draft tested' : 'Tests the draft report', runningRole('cross_examiner') ? 'run' : (c.cross_exam_current ? 'done' : '')),
+      node('gate', 'Sign the report', c.sealed ? 'Signed by ' + (c.signed_by || '').replace('user:', '') : 'You are accountable', c.sealed ? 'done' : (ph === 'report' && c.cross_exam_current && !open && (c.reports || []).length ? 'wait' : ''))]) +
+    '</div><div class="legend"><span><i class="sw"></i>Agent with one job</span><span><i class="sw ant"></i>Antagonist: attacks the work</span><span><i class="sw gate"></i>Your decision</span></div>';
+}
+function toolChip(ev) {
+  return '<details class="tool"><summary><span class="tchip ' + (ev.status === 'error' ? 'err' : '') + '">' +
+    (ev.status === 'running' ? '<i class="dot warn pulse"></i>' : (ev.status === 'error' ? '<i class="dot bad"></i>' : '<i class="dot ok"></i>')) +
+    esc(ev.tool) + (ev.duration_s ? ' <span class="muted">' + ev.duration_s.toFixed(1) + 's</span>' : '') + '</span></summary>' +
+    '<pre>' + esc(ev.args) + (ev.result ? '\n\n' + esc(ev.result) : '') + '</pre></details>';
+}
+function agentCard(a) {
+  const tone = a.status === 'running' ? 'warn' : (a.status === 'done' ? 'ok' : (a.status === 'queued' ? '' : 'bad'));
+  const steps = a.steps || [];
+  return '<div class="ag ' + (ANT[a.role] ? 'ant' : '') + '">' +
+    '<div class="ag-h"><i class="dot ' + tone + (a.status === 'running' ? ' pulse' : '') + '"></i>' + esc(ROLE_NAME[a.role] || a.role) + ' <span class="muted mono" style="font-weight:500;font-size:10.5px">' + esc(a.label) + '</span></div>' +
+    '<div class="ag-task">' + esc(a.task) + '</div>' +
+    (a.status === 'running' ? '<div class="ag-act">' + esc(a.action || '') + '</div>' : '') +
+    '<div class="sub muted mono" style="font-size:10.5px">' + (a.model ? esc(a.model) + ' &middot; ' : '') + steps.length + ' tool call(s)' + (a.duration_s ? ' &middot; ' + a.duration_s.toFixed(0) + 's' : '') + '</div>' +
+    ((a.result || steps.length) ? '<details><summary>Details</summary>' + (a.result ? md(a.result) : '') + '<div class="tools" style="margin-top:6px">' + steps.map(toolChip).join('') + '</div></details>' : '') + '</div>';
+}
+function leadBlock(text, tools, agents) {
+  const lt = (tools || []).filter(t => t.tool !== 'run_agents');
+  return (text ? md(text) : '') + (lt.length ? '<div class="tools">' + lt.map(toolChip).join('') + '</div>' : '') + ((agents || []).length ? '<div class="agents">' + agents.map(agentCard).join('') + '</div>' : '');
+}
+function feedHTML() {
+  const T = S.transcript || [], L = S.live || {};
+  let h = '';
+  for (const e of T) {
+    if (e.role === 'investigator') h += '<div class="msg"><div class="who" style="align-self:flex-end"><span class="t">' + fmtTime(e.time) + '</span>' + esc((e.actor || '').replace('user:', '')) + '</div><div class="bubble">' + esc(e.text) + '</div></div>';
+    else h += '<div class="msg"><div class="who">Lead investigator <span class="t">' + fmtTime(e.time) + '</span></div>' + leadBlock(e.text, e.tools, e.agents) + (e.error ? '<div class="sub" style="color:var(--danger)">' + esc(e.error) + '</div>' : '') + '</div>';
+  }
+  if (L.running) {
+    h += '<div class="msg"><div class="who" style="align-self:flex-end">' + esc(op() || 'You') + '</div><div class="bubble">' + esc(L.prompt) + '</div></div>';
+    h += '<div class="msg"><div class="who">Lead investigator ' + chip('working', 'warn', true) + '</div>' + leadBlock(L.text, L.tools, L.agents) + (L.question ? questionCard(L.question) : '<div class="livebar"><i class="dot warn pulse"></i>' + esc(L.action || 'Working...') + '</div>') + '</div>';
+  }
+  return h || '<div class="empty">The lead investigator reports here. Ask questions, give direction, or ask it to continue.</div>';
+}
+function questionCard(q) {
+  return '<div class="qcard"><div class="lbl" style="color:#4c4944">The investigator must answer</div>' + q.questions.map((x, i) => {
+    const sel = S.answers[i] || [];
+    return '<div><div style="font-weight:700;margin-bottom:6px">' + esc(x.question) + '</div><div class="row">' +
+      (x.options || []).map(o => '<button class="opt ' + (sel.includes(o) ? 'on' : '') + '" onclick="pickOpt(' + i + ',' + JSON.stringify(o).replace(/"/g, '&quot;') + ',' + (x.is_multi_select ? 'true' : 'false') + ')">' + esc(o) + '</button>').join('') +
+      '</div><input class="input" style="margin-top:6px" id="qa-' + i + '" placeholder="or type your own answer"></div>';
+  }).join('') + '<div class="row"><button class="btn qpri" onclick="sendAnswer()">Send answer</button><button class="btn sm" onclick="sendAnswer(true)">Skip</button></div></div>';
+}
+function pickOpt(i, o, multi) {
+  const cur = S.answers[i] || [];
+  S.answers[i] = multi ? (cur.includes(o) ? cur.filter(x => x !== o) : cur.concat([o])) : [o];
+  const f = $('feed'); if (f) { f._h = null; put('feed', feedHTML()); }
+}
+async function sendAnswer(skip) {
+  const q = S.live && S.live.question; if (!q) return;
+  let ans = '';
+  if (!skip) ans = q.questions.map((x, i) => x.question + ': ' + [(S.answers[i] || []).join(', '), (($('qa-' + i) || {}).value || '').trim()].filter(Boolean).join('; ')).join('\n');
+  try { await api('/api/answer', { id: S.caseId, answer: ans }); S.answers = {}; await refreshCase(); } catch (e) { toast(e.message, true); }
+}
+function gatePanel(c) {
+  const ph = c.phase, objs = c.objections || [], openObjs = objs.filter(o => !o.ruling), busy = S.live && S.live.running;
+  const objRow = o => '<div class="obj"><div class="row"><b>' + esc(o.id) + '</b>' + chip(o.stage === 'cross_exam' ? 'cross-examination' : 'opposing counsel') + chip(o.claim_id ? 'against ' + o.claim_id : 'report as a whole') + chip(o.ruling || 'awaiting ruling', o.ruling ? '' : 'warn') + '</div><div>' + esc(o.text) + '</div>' +
+    (o.ruling ? '<div class="sub">Ruling: <b>' + esc(o.ruling) + '</b>. ' + esc(o.rationale || '') + '</div>' :
+      '<textarea id="rat-' + esc(o.id) + '" class="input" rows="2" placeholder="Reason for your ruling (recorded in the custody log)"></textarea><div class="row"><button class="btn sm" onclick="rule(\'' + esc(o.id) + '\',\'sustained\')">Sustain</button><button class="btn sm" onclick="rule(\'' + esc(o.id) + '\',\'overruled\')">Overrule</button></div>') + '</div>';
+  const steps = list => '<ol class="list">' + list.map(p => '<li><b>' + esc(p.check) + '</b> <span class="sub">[' + esc(p.collector) + '] ' + esc(p.target || '') + '</span></li>').join('') + '</ol>';
+  const reportLinks = (c.reports || []).map(r => '<div class="gl"><a class="lnk" target="_blank" href="/api/report?id=' + encodeURIComponent(c.case_id) + '&file=' + encodeURIComponent(r.file) + '">' + esc(r.file) + '</a><span class="sub mono">sha256 ' + esc(r.sha256) + '</span></div>').join('');
+  let title = 'Waiting on you', body = '';
+  if (ph === 'scope') {
+    if (!(c.plan || []).length) { title = 'Drafting the plan'; body = '<div class="sub">The lead investigator is proposing what to check. Collection stays locked until you approve it.</div>'; }
+    else {
+      title = 'Approve the plan';
+      body = '<div class="sub">You approve exactly this scope, legal basis and these checks. Only collector kinds in this plan can run.</div>' + steps(c.plan) +
+        '<div class="sub">Scope: <span class="mono">' + (c.scope || []).map(esc).join(', ') + '</span></div><div class="sub">Legal basis: ' + esc(c.legal_basis) + '</div>' +
+        '<textarea id="plan-note" class="input" rows="2" placeholder="Optional note to the agents"></textarea>' +
+        '<div class="row"><button class="btn pri" ' + (busy ? 'disabled' : '') + ' onclick="approvePlan()">Approve the plan</button><span class="sub muted">or ask for changes in the chat</span></div><div class="sub muted mono" style="font-size:10px">plan digest ' + esc(c.plan_digest) + '</div>';
+    }
+  } else if (ph === 'collect') {
+    title = 'Close collection';
+    const nx = c.next_checks_proposed || [];
+    const canClose = ((c.evidence || []).length || (c.claims || []).length) && !busy;
+    body = '<div class="sub">When you are satisfied with what was gathered, close collection. Opposing counsel then attacks the findings. Or re-open scope to amend the plan.</div>' +
+      (nx.length ? '<div class="lbl">Orchestrator proposes</div>' + steps(nx) : '') +
+      '<div class="row"><button class="btn" ' + (busy ? 'disabled' : '') + ' onclick="advance(\'scope\')">Amend plan (re-open scope)</button><button class="btn pri" ' + (canClose ? '' : 'disabled') + ' onclick="advance(\'challenge\')">Close collection, start challenge</button></div>';
+  } else if (ph === 'challenge') {
+    const ready = c.challenge_review_current && !openObjs.length && (c.claims || []).length && !busy;
+    title = openObjs.length ? 'Rule on objections' : 'Choose next checks or move on';
+    const nx = c.next_checks_proposed || [];
+    body = '<div class="sub">' + (c.challenge_review_current ? 'Opposing counsel has reviewed the current findings.' : 'Opposing counsel has not yet reviewed the current findings.') + '</div>' +
+      (objs.map(objRow).join('') || '<div class="sub muted">No objections raised yet.</div>') +
+      (nx.length ? '<div class="lbl">Proposed next checks</div>' + steps(nx) : '') +
+      '<textarea id="adv-note" class="input" rows="2" placeholder="Which next checks to run, or a note for the record"></textarea>' +
+      '<div class="row"><button class="btn" ' + (busy ? 'disabled' : '') + ' onclick="advance(\'collect\')">Run next checks (new round)</button><button class="btn pri" ' + (ready ? '' : 'disabled') + ' onclick="advance(\'report\')">Move to the report</button></div>';
+  } else if (ph === 'report') {
+    const last = (c.reports || []).slice(-1)[0], ready = last && c.cross_exam_current && !openObjs.length && !busy;
+    title = openObjs.length ? 'Rule on objections' : 'Sign the report';
+    body = (reportLinks || '<div class="sub">The report writer is producing the draft from recorded findings only.</div>') +
+      '<div class="sub">' + (c.cross_exam_current ? 'Cross-examination has tested the current draft.' : 'Cross-examination has not yet tested the current draft.') + '</div>' +
+      objs.filter(o => o.stage === 'cross_exam' || !o.ruling).map(objRow).join('') +
+      '<div class="row"><button class="btn" ' + (busy ? 'disabled' : '') + ' onclick="advance(\'challenge\')">Send back to challenge</button><button class="btn pri" ' + (ready ? '' : 'disabled') + ' onclick="sign()">Sign the report</button></div>';
+  } else {
+    title = 'Signed and sealed';
+    body = '<div class="sub">Signed by ' + esc((c.signed_by || '').replace('user:', '')) + '. Seal:</div><div class="sub mono" style="word-break:break-all">' + esc(c.seal_hash) + '</div>' + reportLinks +
+      (c.addenda || []).map(a => '<div class="obj"><div class="sub">Addendum &middot; ' + esc(a.actor) + ' &middot; ' + esc(a.time) + '</div>' + esc(a.text) + '</div>').join('');
+  }
+  return '<div class="pad gate-pad"><div class="lbl">Your decision</div><div class="h">' + esc(title) + '</div>' + body + '</div>';
+}
+function findingsSummaryCard(c) {
+  const claims = c.claims || [];
+  const cnt = k => claims.filter(x => x.status === k).length;
+  return '<div class="pad"><div class="h">Findings ' + chip(claims.length + ' live') + '<span class="grow"></span>' +
+    (claims.length ? '<button class="btn sm" onclick="openFindingsTab(\'\')">View all &rarr;</button>' : '') + '</div>' +
+    '<div class="f-counts">' +
+      '<button class="f-cnt" onclick="openFindingsTab(\'supported\')"><b style="color:var(--ok)">' + cnt('supported') + '</b><span>Supported</span></button>' +
+      '<button class="f-cnt" onclick="openFindingsTab(\'possible\')"><b style="color:var(--warn)">' + cnt('possible') + '</b><span>Possible</span></button>' +
+      '<button class="f-cnt" onclick="openFindingsTab(\'contradicted\')"><b style="color:var(--danger)">' + cnt('contradicted') + '</b><span>Conflict</span></button>' +
+      '<button class="f-cnt" onclick="openFindingsTab(\'gap\')"><b>' + cnt('gap') + '</b><span>Gaps</span></button>' +
+    '</div>' +
+    (claims.length ? '' : '<div class="sub muted">Nothing recorded yet. Findings require cited sources re-checked against stored bytes.</div>') + '</div>';
+}
+function openFindingsTab(filter) {
+  S.findFilter = filter || '';
+  setTab('findings');
+}
+function findingsTab(c) {
+  const claims = c.claims || [];
+  if (!claims.length) return '<div class="pad"><div class="h">Findings</div><div class="sub muted">Nothing recorded yet. A finding needs a cited source whose quote is re-checked against the stored bytes.</div></div>';
+  const cnt = k => k ? claims.filter(x => x.status === k).length : claims.length;
+  const q = (S.findQ || '').toLowerCase();
+  const list = claims.filter(x => {
+    if (S.findFilter && x.status !== S.findFilter) return false;
+    if (!q) return true;
+    return (x.id + ' ' + x.text + ' ' + (x.derivation || '') + ' ' + (x.reason || '') + ' ' + (x.sources || []).map(s => s.evidence + ' ' + s.locator + ' ' + s.value).join(' ')).toLowerCase().includes(q);
+  });
+  const pills = [['', 'All'], ['supported', 'Supported'], ['possible', 'Possible'], ['contradicted', 'Contradicted'], ['gap', 'Gaps']];
+  return '<div class="pad">' +
+    '<div class="row"><div class="h">Findings</div><div class="row">' +
+      pills.map(([k, l]) => '<button class="btn sm ' + (S.findFilter === k ? 'pri' : '') + '" onclick="S.findFilter=\'' + k + '\';renderCase()">' + l + ' (' + cnt(k) + ')</button>').join('') +
+    '</div><span class="grow"></span><input class="input" style="max-width:280px;padding:6px 10px;font-size:12px" placeholder="Filter findings..." value="' + esc(S.findQ) + '" oninput="S.findQ=this.value;renderCase()"></div>' +
+    (list.length ? list.map(x => '<details class="f-row"><summary><span class="tag t-' + esc(x.status) + '">' + esc(x.status) + '</span><span class="mono muted" style="font-size:11.5px">' + esc(x.id) + '</span><span class="f-txt">' + esc(x.text) + '</span>' +
+      (x.disputed ? chip('disputed', 'bad') : '') + '<span class="sub muted mono" style="font-size:10.5px">' + (x.sources || []).length + ' src</span><span class="muted">&#9662;</span></summary>' +
+      '<div class="f-body">' +
+        (x.derivation ? '<div class="sub"><b>Derivation:</b> ' + esc(x.derivation) + '</div>' : '') +
+        (x.reason ? '<div class="sub"><b>Not established:</b> ' + esc(x.reason) + '</div>' : '') +
+        (x.sources || []).map(s => '<div class="cite"><a class="lnk" target="_blank" href="/api/evidence?id=' + encodeURIComponent(c.case_id) + '&sha=' + encodeURIComponent(s.evidence) + '">' + esc(short(s.evidence)) + '</a> ' + esc(s.locator) + '<br><q>' + esc(String(s.value).slice(0, 320)) + '</q></div>').join('') +
+      '</div></details>').join('')
+      : '<div class="sub muted" style="padding:12px 4px">No findings match this filter.</div>') +
+  '</div>';
+}
+function evidenceTab(c) {
+  const ev = (c.evidence || []).slice().reverse();
+  if (!ev.length) return '<div class="pad"><div class="h">Evidence</div><div class="sub muted">No artifacts captured yet.</div></div>';
+  return '<div class="pad"><div class="h">Evidence ' + chip(ev.length + ' artifact(s)') + '</div><div class="sub">Content-addressed and read-only. Downloads re-check the hash first. A matching hash proves the bytes are unchanged, not that the source is true.</div>' +
+    '<table class="tb"><tr><th>Artifact</th><th>Collector</th><th>SHA-256</th><th>Bytes</th></tr>' +
+    ev.map(e => '<tr><td>' + esc(e.name) + '<div class="sub muted" style="word-break:break-all">' + esc(e.source_url || '') + '</div></td><td class="sub">' + esc((e.collector || '').replace('agent:', '')) + '<br><span class="muted">#' + e.seq + ' &middot; ' + esc(fmtTime(e.captured_at)) + '</span></td>' +
+      '<td class="mono" style="font-size:11px;word-break:break-all"><a class="lnk" target="_blank" href="/api/evidence?id=' + encodeURIComponent(c.case_id) + '&sha=' + encodeURIComponent(e.sha256) + '">' + esc(e.sha256) + '</a></td><td class="sub">' + e.size + '</td></tr>').join('') + '</table></div>';
+}
+function brief(e) {
+  const d = e.data || {};
+  switch (e.type) {
+    case 'tool_call': return d.tool + (d.ok ? ' ok' : ' failed');
+    case 'guardrail_blocked': return (d.rule || '') + ': ' + (d.detail || '');
+    case 'evidence_captured': return (d.name || '') + ' ' + short(d.sha256);
+    case 'claim_added': return d.status + ': ' + String(d.text || '').slice(0, 100);
+    case 'objection_raised': return (d.claim_id || 'report') + ': ' + String(d.text || '').slice(0, 100);
+    case 'objection_ruled': return d.id + ' ' + d.ruling;
+    case 'phase_advanced': return 'to ' + d.to;
+    case 'case_opened': return d.title || '';
+    case 'agent_started': return d.agent + ': ' + String(d.task || '').slice(0, 90);
+    case 'agent_finished': return d.status;
+    case 'investigator_message': case 'lead_reply': return String(d.text || '').slice(0, 100);
+    case 'plan_proposed': return (d.steps || []).length + ' step(s)';
+    case 'report_generated': return d.file || '';
+    case 'sealed': return 'manifest ' + short(d.manifest_sha256);
+    case 'verification_run': return d.pass ? 'pass' : 'FAIL';
+  }
+  return '';
+}
+function custodyTab() {
+  const d = S.custody;
+  if (!d) return '<div class="pad"><div class="h">Chain of custody</div><div class="sub muted">Loading...</div></div>';
+  const ch = d.chain || {};
+  return '<div class="pad"><div class="h">Chain of custody ' + chip(ch.ok ? 'chain intact' : 'CHAIN BROKEN at #' + ch.broken_at, ch.ok ? 'ok' : 'bad') + chip(d.total + ' entries') + '</div>' +
+    '<div class="sub">Append-only. Every entry carries the SHA-256 of the one before it. ISO/IEC 27037-aligned practice, not a conformance claim.</div>' +
+    '<div class="log">' + d.events.slice().reverse().map(e => '<div><span class="muted">#' + e.seq + ' ' + esc((e.time || '').replace('T', ' ').slice(0, 19)) + '</span> <b style="color:' + (e.type === 'guardrail_blocked' ? 'var(--danger)' : 'var(--fg)') + '">' + esc(e.type) + '</b> <span class="muted">' + esc(e.actor) + '</span> ' + esc(brief(e)) +
+      '<div class="muted" style="font-size:10px">hash ' + esc(short(e.hash)) + '&hellip; prev ' + esc(short(e.prev)) + '&hellip;</div></div>').join('') + '</div>' +
+    '<div class="sub mono" style="word-break:break-all">head ' + esc(ch.head || '') + '</div></div>';
+}
+function verifyBlock() {
+  const v = S.verify; if (!v) return '';
+  const row = (n, ok, x) => '<div class="gl">' + esc(n) + chip(ok ? 'pass' : 'FAIL', ok ? 'ok' : 'bad') + (x ? '<div class="sub">' + esc(x) + '</div>' : '') + '</div>';
+  return '<div class="pad"><div class="h">Verification <span class="sub muted">(re-checked, nothing repaired)</span><span class="grow"></span><button class="btn sm" onclick="S.verify=null;renderCase()">Close</button></div>' +
+    row('Custody chain', v.chain.ok, v.chain.error) +
+    row('Artifact bytes (' + (v.bytes.checked || 0) + ' checked)', v.bytes.ok, [].concat(v.bytes.mismatches || [], v.bytes.missing || []).join('; ')) +
+    row('Workflow gates', v.workflow.ok, (v.workflow.violations || []).join('; ')) +
+    row('Citations re-checked (' + (v.content.claims_checked || 0) + ' findings)', v.content.ok, [].concat(v.content.failures || [], v.content.unsupported || []).join('; ')) +
+    row('Seal', v.seal.ok, v.seal.sealed ? v.seal.error : 'not sealed yet') + '</div>';
+}
+function renderCase() {
+  if (S.view !== 'case') return;
+  const d = S.data; if (!d) return;
+  if (!d.case) { put('view', '<div class="alert">' + esc(d.error || 'Case cannot be loaded') + '</div>'); return; }
+  const c = d.case, ch = d.chain || {}, L = S.live || {};
+  if (!$('case-shell') || $('case-shell').dataset.id !== c.case_id) {
+    $('view')._h = null;
+    $('view').innerHTML = '<div id="case-shell" data-id="' + esc(c.case_id) + '" style="display:flex;flex-direction:column;gap:14px">' +
+      '<div class="pbar" id="c-pbar"></div><div id="c-top"></div><div id="c-alert"></div><div id="c-q"></div><div id="c-board"></div><div id="c-verify"></div>' +
+      '<div class="tabs" id="c-tabs"></div><div id="c-body"></div></div>';
+  }
+  const phOrder = ['scope', 'collect', 'challenge', 'report'];
+  const phLabels = [['01', 'Scope'], ['02', 'Collect'], ['03', 'Challenge'], ['04', 'Report']];
+  const phAt = c.phase === 'signed' ? 4 : phOrder.indexOf(c.phase);
+  const stepsHTML = phLabels.map(([n, l], i) => {
+    const cls = phAt > i ? 'done' : (phAt === i ? 'now' : '');
+    const mark = phAt > i ? '<i class="dot ok"></i>' : (phAt === i ? '<i class="dot warn' + (L.running ? ' pulse' : '') + '"></i>' : '');
+    return '<span class="ps ' + cls + '">' + mark + '<em>' + n + '</em>' + l + '</span>';
+  }).join('<span class="psep">&rarr;</span>') + (c.phase === 'signed' ? '<span class="psep">&rarr;</span><span class="ps signed">Signed</span>' : '');
+  put('c-pbar', '<div class="psteps">' + stepsHTML + '</div>' +
+    '<span class="sub muted" style="font-weight:600;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.title) + '</span>' +
+    (L.running ? chip('working', 'warn', true) : chip('round ' + c.round)) +
+    '<span class="grow"></span>' +
+    (L.running ? '<button class="btn dng sm" onclick="abortTurn()">Stop agents</button>' : '') +
+    '<button class="btn sm" onclick="verify()">Verify pack</button>');
+  put('c-top', '<div class="top"><div><div class="crumb mono">' + esc(c.case_id) + '</div><div class="title">' + esc(c.title) + '</div></div>' +
+    '<div class="chips">' + chip(c.phase.toUpperCase() + ' · round ' + c.round) + chip(ch.ok ? 'custody intact' : 'CUSTODY BROKEN', ch.ok ? 'ok' : 'bad') + chip(c.custody_entries + ' entries') + (c.sealed ? chip('sealed', 'ok') : '') + '</div></div>');
+  put('c-alert', ch.ok ? '' : '<div class="alert">The custody log failed verification: ' + esc(ch.error || '') + ' (entry ' + esc(ch.broken_at) + '). The harness refuses to continue this case.</div>');
+  put('c-q', '<div class="well q"><span class="lbl">Question</span><span class="qt">' + esc(c.question) + '</span>' + (c.scope || []).map(s => chip(s)).join('') + '</div>');
+  put('c-board', phaseBoard(c, L));
+  put('c-verify', verifyBlock());
+  put('c-tabs', [['investigation', 'Investigation'], ['findings', 'Findings (' + (c.claims || []).length + ')'], ['evidence', 'Evidence (' + (c.evidence || []).length + ')'], ['custody', 'Custody log']].map(([k, l]) => '<button class="tab ' + (S.tab === k ? 'on' : '') + '" onclick="setTab(\'' + k + '\')">' + l + '</button>').join(''));
+
+  if (S.tab === 'investigation') {
+    if (!$('inv')) {
+      $('c-body')._h = null;
+      $('c-body').innerHTML = '<div class="split" id="inv"><div class="pad feed-pad"><div class="feed-h"><div class="h">Investigation</div><span class="sub muted">Lead investigator and its agents</span></div>' +
+        '<div class="feed" id="feed"></div><div class="composer"><textarea id="composer" class="input" rows="1" placeholder="Direct the investigation: ask a question, request a check, or say continue" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();sendMsg()}"></textarea><button class="btn pri" id="send-btn" onclick="sendMsg()">Send</button></div></div>' +
+        '<div style="display:flex;flex-direction:column;gap:14px;min-width:0"><div id="c-gate"></div><div id="c-findings"></div></div></div>';
+    }
+    const f = $('feed'), atBottom = f && (f.scrollHeight - f.scrollTop - f.clientHeight < 60);
+    put('feed', feedHTML());
+    if (f && atBottom) f.scrollTop = f.scrollHeight;
+    put('c-gate', gatePanel(c));
+    put('c-findings', findingsSummaryCard(c));
+    const sb = $('send-btn'); if (sb) sb.disabled = !!L.running;
+  } else if (S.tab === 'findings') put('c-body', findingsTab(c));
+  else if (S.tab === 'evidence') put('c-body', evidenceTab(c));
+  else put('c-body', custodyTab());
+}
+async function setTab(t) {
+  S.tab = t; $('c-body')._h = null; $('c-body').innerHTML = '';
+  if (t === 'custody') await loadCustody();
+  renderCase();
+  if (t === 'investigation') { const f = $('feed'); if (f) f.scrollTop = f.scrollHeight; }
+}
+
+// ------------------------------------------------------------------ actions
+async function sendMsg() {
+  const t = $('composer'), text = (t.value || '').trim(); if (!text) return;
+  try { await api('/api/message', { id: S.caseId, text, name: op() }); t.value = ''; await refreshCase(); const f = $('feed'); if (f) f.scrollTop = f.scrollHeight; }
+  catch (e) { toast(failMsg(e), true); }
+}
+async function abortTurn() { try { await api('/api/abort', { id: S.caseId }); toast('Stopping agents...'); } catch (e) { toast(e.message, true); } }
+async function gate(path, body, ok) {
+  try { await api(path, Object.assign({ id: S.caseId, name: op() }, body)); if (ok) toast(ok); }
+  catch (e) { toast(failMsg(e), true); }
+  await refreshCase(); loadCases();
+}
+function approvePlan() {
+  const c = S.data.case;
+  if (!confirm('Approve this exact plan, scope and legal basis?\n\nCollectors will then contact the in-scope hosts and public registries.')) return;
+  gate('/api/gate/approve-plan', { digest: c.plan_digest, note: (($('plan-note') || {}).value || '').trim() }, 'Plan approved. Collection started.');
+}
+function advance(to) {
+  const msgs = { scope: 'Scope re-opened. Lead is proposing an amended plan.', challenge: 'Collection closed. Opposing counsel is reviewing.', collect: 'New collection round started.', report: 'Report phase started.' };
+  gate('/api/gate/advance', { to, note: (($('adv-note') || {}).value || '').trim() }, msgs[to]);
+}
+function rule(id, ruling) {
+  const r = ($('rat-' + id) || {}).value || '';
+  if (!r.trim()) { toast('Give a reason for the ruling. It becomes part of the record.', true); return; }
+  gate('/api/gate/rule', { objection: id, ruling, rationale: r.trim() }, 'Objection ' + id + ' ' + ruling);
+}
+function sign() {
+  const n = op();
+  if (!confirm('Sign this report' + (n ? ' as ' + n : '') + '?\n\nYou are accountable for it. Signing seals the case; later notes become addenda.')) return;
+  gate('/api/gate/sign', {}, 'Report signed and case sealed');
+}
+async function verify() {
+  try { S.verify = await api('/api/verify', { id: S.caseId, name: op() }); } catch (e) { toast(e.message, true); }
+  await refreshCase();
+}
+
+// ------------------------------------------------------------------ model & concurrency picker
+async function loadModels() {
+  try { S.settings = await api('/api/settings'); } catch (e) {}
+  updateModelHint();
+  try { const j = await api('/api/models'); S.models = (j.models || []).filter(m => m && m.id); } catch (e) { S.models = []; }
+  renderModels();
+}
+function updateModelHint() {
+  $('dd-model-label').textContent = S.settings.model || 'default model';
+  const eff = S.settings.effective_parallel || 1;
+  const ag = S.settings.agent_model && S.settings.agent_model !== 'inherit' ? ('agents: ' + S.settings.agent_model + ' · ') : '';
+  const mode = S.settings.max_parallel ? (eff === 1 ? '1 at a time' : eff + ' parallel') : (S.settings.is_local_auto ? 'auto: 1 at a time (local)' : 'auto: ' + eff + ' parallel');
+  $('agent-conc-hint').textContent = ag + mode;
+}
+function modelMenuHTML(currentId, fnName, allowInherit) {
+  const by = {};
+  S.models.forEach(m => { const p = m.provider || 'Other'; (by[p] = by[p] || []).push(m); });
+  let h = allowInherit ? '<button class="dd-i mono ' + (!currentId || currentId === 'inherit' ? 'on' : '') + '" onclick="' + fnName + '(\'inherit\',\'\')">Same as lead model</button>' : '';
+  h += Object.keys(by).map(p => '<div class="dd-g">' + esc(p) + '</div>' + by[p].map(m =>
+    '<button class="dd-i mono ' + (m.id === currentId ? 'on' : '') + '" onclick="' + fnName + '(' + JSON.stringify(m.id).replace(/"/g, '&quot;') + ',' + JSON.stringify(m.provider || '').replace(/"/g, '&quot;') + ')">' + esc(m.name || m.id) + '</button>'
+  ).join('')).join('');
+  return h || '<div class="dd-g">No models found. Add API keys in Unjess settings.</div>';
+}
+function renderModels() {
+  $('dd-model-menu').innerHTML = modelMenuHTML(S.settings.model, 'pickModel', false);
+}
+async function pickModel(id, provider) {
+  S.settings = Object.assign({}, S.settings, { model: id, provider });
+  try { await api('/api/settings', S.settings); S.settings = await api('/api/settings'); } catch (e) { toast(e.message, true); }
+  $('dd-model').classList.remove('open'); updateModelHint(); renderModels();
+}
+function openModelModal() {
+  S.modalSet = Object.assign({ max_parallel: 0, agent_model: 'inherit', agent_provider: '' }, S.settings);
+  renderModelModal();
+  $('model-modal').classList.add('open');
+}
+function closeModelModal() { $('model-modal').classList.remove('open'); }
+function renderModelModal() {
+  $('dd-m-lead-label').textContent = S.modalSet.model || 'default model';
+  $('dd-m-lead-menu').innerHTML = modelMenuHTML(S.modalSet.model, 'pickModalLead', false);
+  const ag = S.modalSet.agent_model && S.modalSet.agent_model !== 'inherit' ? S.modalSet.agent_model : 'Same as lead model';
+  $('dd-m-agent-label').textContent = ag;
+  $('dd-m-agent-menu').innerHTML = modelMenuHTML(S.modalSet.agent_model || 'inherit', 'pickModalAgent', true);
+  const opts = [[0, 'Auto (1 local / 3 cloud)'], [1, '1 · Sequential'], [2, '2 parallel'], [3, '3 parallel'], [5, '5 parallel']];
+  $('m-conc-opts').innerHTML = opts.map(([n, l]) => '<button class="btn sm ' + ((S.modalSet.max_parallel || 0) === n ? 'pri' : '') + '" onclick="S.modalSet.max_parallel=' + n + ';renderModelModal()">' + l + '</button>').join('');
+}
+function pickModalLead(id, prov) { S.modalSet.model = id; S.modalSet.provider = prov; $('dd-m-lead').classList.remove('open'); renderModelModal(); }
+function pickModalAgent(id, prov) { S.modalSet.agent_model = id; S.modalSet.agent_provider = prov; $('dd-m-agent').classList.remove('open'); renderModelModal(); }
+async function saveModelModal() {
+  try {
+    await api('/api/settings', S.modalSet);
+    S.settings = await api('/api/settings');
+    updateModelHint(); renderModels(); closeModelModal();
+    toast('Model & concurrency settings saved');
+  } catch (e) { toast(e.message, true); }
+}
+
+// ------------------------------------------------------------------ boot
+(async function boot() {
+  $('op-name').value = op();
+  try { S.wsId = localStorage.getItem('uo_ws') || ''; } catch (e) {}
+  await loadWorkspaces();
+  await loadCases();
+  loadModels();
+  go('dashboard');
+})();
+</script>
+</body>
+</html>
