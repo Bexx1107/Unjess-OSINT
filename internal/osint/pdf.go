@@ -101,26 +101,50 @@ func styleMetrics(s pdfStyle) (font string, size, leading float64) {
 func pdfEscape(s string) string {
 	var b strings.Builder
 	for _, r := range s {
-		switch {
-		case r == '(' || r == ')' || r == '\\':
+		switch r {
+		case '(', ')', '\\':
 			b.WriteByte('\\')
 			b.WriteRune(r)
-		case r == '\t':
+		case '\t':
 			b.WriteString("    ")
-		case r >= 32 && r < 127:
-			b.WriteRune(r)
-		case r == '–' || r == '—':
+		case '–', '—':
 			b.WriteByte('-')
-		case r == '‘' || r == '’':
+		case '‘', '’':
 			b.WriteByte('\'')
-		case r == '“' || r == '”':
+		case '“', '”':
 			b.WriteByte('"')
-		case r == '→':
+		case '→':
 			b.WriteString("->")
-		case r >= 160 && r <= 255:
-			fmt.Fprintf(&b, "\\%03o", r)
+		// WinAnsi native Central European characters
+		case 'Š':
+			b.WriteString("\\212") // 0x8A
+		case 'š':
+			b.WriteString("\\232") // 0x9A
+		case 'Ž':
+			b.WriteString("\\216") // 0x8E
+		case 'ž':
+			b.WriteString("\\236") // 0x9E
+		// Custom /Differences slots on WinAnsiEncoding for Slovenian/Croatian/Bosnian/Serbian
+		case 'Č':
+			b.WriteString("\\201") // 129
+		case 'č':
+			b.WriteString("\\215") // 141
+		case 'Ć':
+			b.WriteString("\\217") // 143
+		case 'ć':
+			b.WriteString("\\220") // 144
+		case 'Đ':
+			b.WriteString("\\235") // 157
+		case 'đ':
+			b.WriteString("\\244") // 164
 		default:
-			b.WriteByte('?')
+			if r >= 32 && r < 127 {
+				b.WriteRune(r)
+			} else if r >= 160 && r <= 255 {
+				fmt.Fprintf(&b, "\\%03o", r)
+			} else {
+				b.WriteByte('?')
+			}
 		}
 	}
 	return b.String()
@@ -144,11 +168,12 @@ func (d *pdfDoc) render() []byte {
 
 	var objs [][]byte
 	add := func(s string) int { objs = append(objs, []byte(s)); return len(objs) }
+	const ceEnc = "<< /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [ 129 /Ccaron 141 /ccaron 143 /Cacute 144 /cacute 157 /Dcroat 164 /dcroat ] >>"
 	add("<< /Type /Catalog /Pages 2 0 R >>")                                                      // 1
 	add("")                                                                                       // 2 (patched)
-	add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")      // 3 F1
-	add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>") // 4 F2
-	add("<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>")        // 5 F3
+	add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding " + ceEnc + " >>")      // 3 F1
+	add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding " + ceEnc + " >>") // 4 F2
+	add("<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding " + ceEnc + " >>")        // 5 F3
 	var kids []string
 	for i, pg := range pages {
 		var cs bytes.Buffer

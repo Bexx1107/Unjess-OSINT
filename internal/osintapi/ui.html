@@ -1146,7 +1146,11 @@ async function sendMsg() {
 }
 async function abortTurn() { try { await api('/api/abort', { id: S.caseId }); toast('Stopping agents...'); } catch (e) { toast(e.message, true); } }
 async function gate(path, body, ok) {
-  try { await api(path, Object.assign({ id: S.caseId, name: op() }, body)); if (ok) toast(ok); }
+  try {
+    const res = await api(path, Object.assign({ id: S.caseId, name: op() }, body));
+    if (res && res.follow_up_error) toast('Gate saved, but agent did not start: ' + res.follow_up_error, true);
+    else if (ok) toast(ok);
+  }
   catch (e) { toast(failMsg(e), true); }
   await refreshCase(); loadCases();
 }

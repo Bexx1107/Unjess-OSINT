@@ -285,8 +285,11 @@ func (s *Server) openCase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Kick off the lead investigator: it proposes the plan and stops at the gate.
-	_ = s.Engine.Send(state.ID, "A new case has been opened. Review the question, legal basis and scope. If anything essential is unclear, ask me. Otherwise propose the investigation plan and stop at the approval gate.", operator(b.Name))
-	writeJSON(w, 200, osint.Summary(state))
+	out := osint.Summary(state)
+	if err := s.Engine.Send(state.ID, "A new case has been opened. Review the question, legal basis and scope. If anything essential is unclear, ask me. Otherwise propose the investigation plan and stop at the approval gate.", operator(b.Name)); err != nil {
+		out["follow_up_error"] = err.Error()
+	}
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) custody(w http.ResponseWriter, r *http.Request) {
@@ -395,12 +398,15 @@ func (s *Server) gate(w http.ResponseWriter, r *http.Request, do func(st *osint.
 		osintErr(w, err)
 		return
 	}
+	out := osint.Summary(state)
 	if followUp != nil {
 		if msg := followUp(b, state); msg != "" {
-			_ = s.Engine.Send(state.ID, msg, operator(b.Name))
+			if err := s.Engine.Send(state.ID, msg, operator(b.Name)); err != nil {
+				out["follow_up_error"] = err.Error()
+			}
 		}
 	}
-	writeJSON(w, 200, osint.Summary(state))
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) approvePlan(w http.ResponseWriter, r *http.Request) {

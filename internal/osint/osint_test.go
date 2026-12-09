@@ -173,3 +173,32 @@ func TestCustodyChainTamperDetection(t *testing.T) {
 		t.Fatal("Store.Load succeeded on a tampered custody log")
 	}
 }
+
+func TestPDFEncodesSlovenianDiacritics(t *testing.T) {
+	in := "Črnuče, Šiška, Železniki, Domžale, Brnčičeva, Đorđe, Ćirić"
+	escaped := pdfEscape(in)
+	if strings.Contains(escaped, "?") {
+		t.Fatalf("pdfEscape replaced diacritics with '?': %q", escaped)
+	}
+	doc := &pdfDoc{title: "Poročilo - Črnuče", footer: "Šiška"}
+	doc.add(styleH1, in)
+	pdf := string(doc.render())
+	if !strings.Contains(pdf, "/Ccaron") || !strings.Contains(pdf, "/ccaron") {
+		t.Fatal("PDF font dictionary is missing Central European /Differences encoding")
+	}
+	if strings.Contains(pdf, "?elezniki") || strings.Contains(pdf, "?rnu?e") {
+		t.Fatal("PDF content stream still corrupted Slovenian diacritics to '?'")
+	}
+}
+
+func TestDDGCaptchaDetection(t *testing.T) {
+	if !isDDGCaptcha(202, "<html><body>anomaly-modal</body></html>") {
+		t.Fatal("expected 202 anomaly-modal to be detected as CAPTCHA")
+	}
+	if !isDDGCaptcha(200, "<html>Unfortunately, bots use DuckDuckGo too.</html>") {
+		t.Fatal("expected bot challenge text to be detected as CAPTCHA")
+	}
+	if isDDGCaptcha(200, `<html><a class="result__a" href="https://example.com">Example</a></html>`) {
+		t.Fatal("normal DuckDuckGo HTML result page falsely flagged as CAPTCHA")
+	}
+}

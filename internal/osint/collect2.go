@@ -323,6 +323,24 @@ func unwrapDDGURL(raw string) string {
 	return raw
 }
 
+func isRDAPHost(h string) bool {
+	return strings.HasPrefix(h, "rdap.") || strings.Contains(h, ".rdap.") ||
+		strings.HasSuffix(h, ".arin.net") || strings.HasSuffix(h, ".ripe.net") ||
+		strings.HasSuffix(h, ".apnic.net") || strings.HasSuffix(h, ".lacnic.net") ||
+		strings.HasSuffix(h, ".afrinic.net") || strings.HasSuffix(h, ".iana.org")
+}
+
+func isDDGCaptcha(status int, page string) bool {
+	if status == 202 || status == 403 || status == 429 {
+		return true
+	}
+	low := strings.ToLower(page)
+	return strings.Contains(low, "anomaly-modal") ||
+		strings.Contains(low, "bots use duckduckgo") ||
+		strings.Contains(low, "challenge-form") ||
+		strings.Contains(low, "please complete the following challenge")
+}
+
 // WebSearch runs a passive DuckDuckGo HTML search for a query and stores both
 // the raw HTML and the parsed results JSON as hashed evidence.
 func (s *Store) WebSearch(ctx context.Context, actor, query string, maxResults int) (EvidenceRecord, *SearchDoc, error) {
@@ -376,6 +394,11 @@ func (s *Store) WebSearch(ctx context.Context, actor, query string, maxResults i
 		return rec, nil, err
 	}
 	page := string(rawBytes)
+	if isDDGCaptcha(res.Status, page) {
+		b := &Blocked{"search_captcha", "DuckDuckGo returned a bot/CAPTCHA challenge (HTTP " + fmt.Sprint(res.Status) + "); record as a gap — never bypass CAPTCHAs"}
+		s.LogBlocked(actor, b)
+		return rec, nil, b
+	}
 	links := reDDGLink.FindAllStringSubmatch(page, maxResults)
 	snips := reDDGSnip.FindAllStringSubmatch(page, maxResults)
 	var hits []SearchHit

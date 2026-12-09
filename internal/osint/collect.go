@@ -117,11 +117,19 @@ func (s *Store) fetchGuardedH(ctx context.Context, actor, rawURL, subject string
 
 	var hops []string
 	allow := func(next *url.URL) error {
+		nh := strings.ToLower(next.Hostname())
 		if provider {
-			return nil // provider redirects to the authoritative public registry
+			if ProviderHosts[nh] {
+				return nil
+			}
+			// RDAP bootstrap (rdap.org) legitimately redirects to authoritative registry RDAP servers.
+			if kind == KindRDAP && isRDAPHost(nh) {
+				return nil
+			}
+			return &Blocked{"provider_redirect", "provider redirect to " + nh + " is not an approved provider host"}
 		}
-		if !HostInScope(st.Scope, next.Hostname()) {
-			return &Blocked{"out_of_scope", "redirect to " + next.Hostname() + " leaves the approved scope"}
+		if !HostInScope(st.Scope, nh) {
+			return &Blocked{"out_of_scope", "redirect to " + nh + " leaves the approved scope"}
 		}
 		return nil
 	}
