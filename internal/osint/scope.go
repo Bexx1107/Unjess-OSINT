@@ -92,8 +92,7 @@ func (st *State) RequireCollector(kind string) error {
 
 // RequireCollectorTarget enforces both that kind is in the approved plan AND
 // that subject matches a target approved for that specific collector kind.
-// Steps with a wildcard ("*", "all") or descriptive follow-up target (containing
-// spaces) defer to the case's approved scope.
+// Only an explicit wildcard ("*", "all", "any") defers to the case's scope.
 func (st *State) RequireCollectorTarget(kind, subject string) error {
 	k := strings.TrimSuffix(kind, "_meta")
 	if !st.AllowedKinds()[k] {
@@ -117,16 +116,23 @@ func (st *State) RequireCollectorTarget(kind, subject string) error {
 			}
 			t := strings.TrimSpace(p.Target)
 			low := strings.ToLower(t)
-			// Empty, wildcard, or descriptive follow-up target (e.g. "URLs found by search") defers to case scope.
-			if t == "" || low == "*" || low == "all" || low == "any" || strings.Contains(t, " ") {
+			if low == "*" || low == "all" || low == "any" {
 				return nil
+			}
+			if k == KindSearch && t != "" {
+				// For search queries, allow if the query contains the approved target phrase (case-insensitive).
+				if strings.Contains(strings.ToLower(subject), low) {
+					return nil
+				}
+				allowedTargets = append(allowedTargets, t)
+				continue
 			}
 			if tid := targetIdent(t); tid != "" {
 				allowedTargets = append(allowedTargets, tid)
 			}
 		}
 	}
-	if len(allowedTargets) == 0 || InScope(allowedTargets, subject) {
+	if len(allowedTargets) > 0 && InScope(allowedTargets, subject) {
 		return nil
 	}
 	return &Blocked{"target_not_approved_for_collector", "target " + subject + " was not approved for the \"" + k + "\" collector (approved for " + k + ": " + strings.Join(allowedTargets, ", ") + ")"}

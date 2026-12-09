@@ -2,6 +2,8 @@ package osint
 
 import (
 	"net"
+	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -241,5 +243,46 @@ func TestPlanLocksCollectorTargetPairs(t *testing.T) {
 	// Loose umbrella "domain" must no longer unlock dns+rdap+ct.
 	if got := collectorKindsOf("domain"); len(got) != 0 {
 		t.Fatalf("expected loose umbrella 'domain' to unlock nothing, got %v", got)
+	}
+
+	// Descriptive target with spaces must NOT bypass the lock for non-search collectors.
+	st2, err := OpenCase(t.TempDir(), "No space bypass", "Check alpha.example", "Authorised due-diligence review ref 78.", []string{"alpha.example", "beta.example"}, "user:tester")
+	if err != nil {
+		t.Fatalf("OpenCase: %v", err)
+	}
+	s2, err := st2.ProposePlan("agent:lead", []PlanStep{{Check: "Check web", Collector: "web", Target: "urls found later"}}, nil)
+	if err != nil {
+		t.Fatalf("ProposePlan: %v", err)
+	}
+	s2, _ = st2.ApprovePlan("user:tester", s2.PlanDigest, "")
+	if err := s2.RequireCollectorTarget(KindWeb, "beta.example"); err == nil {
+		t.Fatal("descriptive target with spaces should not unlock arbitrary hosts without explicit '*'")
+	}
+}
+
+func TestProviderRedirectAndRDAPAllowlist(t *testing.T) {
+	if isRDAPHost("rdap.evil.example") {
+		t.Fatal("arbitrary rdap.evil.example should not pass isRDAPHost")
+	}
+	if !isRDAPHost("rdap.arin.net") || !isRDAPHost("rdap.verisign.com") || !isRDAPHost("rdap.register.si") {
+		t.Fatal("known RDAP registry host rejected by isRDAPHost")
+	}
+	var hops []string
+	cl := NewGuardedClient(func(u *url.URL) error {
+		if u.Hostname() != "example.com" {
+			return &Blocked{"out_of_scope", "redirect left scope"}
+		}
+		return nil
+	}, &hops)
+	req, _ := http.NewRequest(http.MethodGet, "https://evil.example/bounce", nil)
+	err := cl.CheckRedirect(req, []*http.Request{req})
+	if b, ok := IsBlocked(err); !ok || b.Rule != "out_of_scope" {
+		t.Fatalf("expected out_of_scope redirect block, got %v", err)
+	}
+}
+
+func TestPDFEscapeNoSlotCollisions(t *testing.T) {
+	if pdfEscape("đ") == pdfEscape("¤") {
+		t.Fatalf("đ and ¤ collided on the same PDF byte: %q", pdfEscape("đ"))
 	}
 }

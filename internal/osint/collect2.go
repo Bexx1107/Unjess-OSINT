@@ -323,11 +323,24 @@ func unwrapDDGURL(raw string) string {
 	return raw
 }
 
+var rdapRegistrySuffixes = []string{
+	".arin.net", ".ripe.net", ".apnic.net", ".lacnic.net", ".afrinic.net",
+	".iana.org", ".verisign.com", ".verisign-grs.com", ".pir.org",
+	".identitydigital.services", ".centralnic.com", ".nic.google",
+	".denic.de", ".nominet.uk", ".register.si", ".arnes.si", ".eurid.eu",
+}
+
 func isRDAPHost(h string) bool {
-	return strings.HasPrefix(h, "rdap.") || strings.Contains(h, ".rdap.") ||
-		strings.HasSuffix(h, ".arin.net") || strings.HasSuffix(h, ".ripe.net") ||
-		strings.HasSuffix(h, ".apnic.net") || strings.HasSuffix(h, ".lacnic.net") ||
-		strings.HasSuffix(h, ".afrinic.net") || strings.HasSuffix(h, ".iana.org")
+	h = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(h), "."))
+	if h == "rdap.org" {
+		return true
+	}
+	for _, suf := range rdapRegistrySuffixes {
+		if strings.HasSuffix(h, suf) {
+			return true
+		}
+	}
+	return false
 }
 
 func isDDGCaptcha(status int, page string) bool {
@@ -360,17 +373,19 @@ func (s *Store) WebSearch(ctx context.Context, actor, query string, maxResults i
 		s.LogBlocked(actor, err.(*Blocked))
 		return rec, nil, err
 	}
-	if err := st.RequireCollector(KindSearch); err != nil {
+	if err := st.RequireCollectorTarget(KindSearch, q); err != nil {
 		s.LogBlocked(actor, err.(*Blocked))
 		return rec, nil, err
 	}
-	// Open scope (* / all) allows any query; otherwise the query must mention at least one in-scope item.
+	// Open scope (* / all) allows any query; otherwise the query must reference an in-scope item.
 	okScope := HostInScope(st.Scope, "any.invalid")
+	matchedScope := q
 	if !okScope {
 		lowQ := strings.ToLower(q)
 		for _, sc := range st.Scope {
 			if sc != "" && strings.Contains(lowQ, strings.ToLower(sc)) {
 				okScope = true
+				matchedScope = sc
 				break
 			}
 		}
@@ -380,12 +395,7 @@ func (s *Store) WebSearch(ctx context.Context, actor, query string, maxResults i
 		s.LogBlocked(actor, b)
 		return rec, nil, b
 	}
-	// Use a scope-matching subject when open scope isn't set so fetchGuarded's provider check passes.
-	subj := q
-	if !InScope(st.Scope, subj) && len(st.Scope) > 0 {
-		subj = st.Scope[0]
-	}
-	res, err := s.fetchGuarded(ctx, actor, "https://html.duckduckgo.com/html/?q="+url.QueryEscape(q), subj, true, KindSearch)
+	res, err := s.fetchGuarded(ctx, actor, "https://html.duckduckgo.com/html/?q="+url.QueryEscape(q), matchedScope, true, KindSearch)
 	if err != nil {
 		return rec, nil, err
 	}
@@ -420,7 +430,7 @@ func (s *Store) WebSearch(ctx context.Context, actor, query string, maxResults i
 	}
 	b, _ := json.MarshalIndent(doc, "", "  ")
 	rec, err = s.CaptureEvidence(actor, EvidenceRecord{
-		Name: "search:" + q, Kind: KindSearch, MediaType: "application/json", Subject: subj,
+		Name: "search:" + q, Kind: KindSearch, MediaType: "application/json", Subject: matchedScope,
 	}, b)
 	return rec, doc, err
 }

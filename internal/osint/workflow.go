@@ -74,8 +74,8 @@ func (s *Store) ProposePlan(actor string, steps []PlanStep, scope []string) (*St
 		return nil, &Blocked{"plan_empty", "a plan needs at least one check"}
 	}
 	for i, p := range steps {
-		if strings.TrimSpace(p.Check) == "" || strings.TrimSpace(p.Collector) == "" {
-			return nil, &Blocked{"plan_step", fmt.Sprintf("step %d needs a check and a collector", i+1)}
+		if strings.TrimSpace(p.Check) == "" || strings.TrimSpace(p.Collector) == "" || strings.TrimSpace(p.Target) == "" {
+			return nil, &Blocked{"plan_step", fmt.Sprintf("step %d needs a check, collector, and target (use \"*\" only for open-target steps)", i+1)}
 		}
 	}
 	scope = NormalizeScope(scope)

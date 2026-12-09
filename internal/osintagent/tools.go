@@ -111,7 +111,7 @@ var planStepSchema = map[string]any{
 		"collector": sp("Which collector does it: web, search, dns, rdap, ct, archive, username, email, breach, payment, crypto."),
 		"target":    sp("Domain, host, URL or IP the check is about. Must be inside scope."),
 	},
-	"required": []string{"check", "collector"},
+	"required": []string{"check", "collector", "target"},
 }
 
 var sourceSchema = map[string]any{

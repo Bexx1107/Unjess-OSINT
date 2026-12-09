@@ -945,7 +945,8 @@ async function submitIntake() {
     await loadWorkspaces();
     await loadCases();
     await openCase(c.case_id);
-    toast('Case opened. The lead investigator is drafting the plan.');
+    if (c && c.follow_up_error) toast('Case opened, but lead did not start: ' + c.follow_up_error, true);
+    else toast('Case opened. The lead investigator is drafting the plan.');
   } catch (e) { toast(failMsg(e), true); b.disabled = false; }
 }
 

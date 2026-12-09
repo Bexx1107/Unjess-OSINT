@@ -136,7 +136,9 @@ func pdfEscape(s string) string {
 		case 'Đ':
 			b.WriteString("\\235") // 157
 		case 'đ':
-			b.WriteString("\\244") // 164
+			b.WriteString("\\244") // 164 (reassigned from currency sign)
+		case '¤':
+			b.WriteByte('?') // slot 164 is reassigned to /dcroat; avoid collision
 		default:
 			if r >= 32 && r < 127 {
 				b.WriteRune(r)
