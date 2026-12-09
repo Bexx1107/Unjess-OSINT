@@ -40,7 +40,7 @@ func init() {
 		if err != nil {
 			home = "."
 		}
-		DefaultConfigDir = filepath.Join(home, ".unjess")
+		DefaultConfigDir = filepath.Join(home, ".unjess-osint")
 	}
 	DefaultConfigPath = filepath.Join(DefaultConfigDir, "config.yaml")
 	DefaultKeysPath = filepath.Join(DefaultConfigDir, "keys.yaml")
@@ -60,7 +60,6 @@ func isRunningUnderGoTest() bool {
 	return false
 }
 
-// Settings holds all runtime configuration for Unjess, maintaining 100% compatibility
 // Settings holds provider, model, and runtime configuration.
 type Settings struct {
 	// Model / Provider
@@ -363,7 +362,7 @@ func LoadConfigFromPath(configPath, keysPath string) *Settings {
 		_ = yaml.Unmarshal(data, s)
 	}
 
-	// Merge saved keys from keys.yaml
+	// Merge saved keys from keys.yaml (~/.unjess-osint/keys.yaml)
 	savedKeys, savedPool := loadSavedKeys(keysPath)
 	for provider, key := range savedKeys {
 		if _, exists := s.APIKeys[provider]; !exists || s.APIKeys[provider] == "" {
@@ -373,6 +372,22 @@ func LoadConfigFromPath(configPath, keysPath string) *Settings {
 	for provider, poolList := range savedPool {
 		if _, exists := s.APIKeyPool[provider]; !exists || len(s.APIKeyPool[provider]) == 0 {
 			s.APIKeyPool[provider] = poolList
+		}
+	}
+	// Optional read-only fallback to ~/.unjess/keys.yaml if the user already configured Unjess
+	if keysPath == DefaultKeysPath {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			legacyKeys, legacyPool := loadSavedKeys(filepath.Join(home, ".unjess", "keys.yaml"))
+			for provider, key := range legacyKeys {
+				if _, exists := s.APIKeys[provider]; !exists || s.APIKeys[provider] == "" {
+					s.APIKeys[provider] = key
+				}
+			}
+			for provider, poolList := range legacyPool {
+				if _, exists := s.APIKeyPool[provider]; !exists || len(s.APIKeyPool[provider]) == 0 {
+					s.APIKeyPool[provider] = poolList
+				}
+			}
 		}
 	}
 

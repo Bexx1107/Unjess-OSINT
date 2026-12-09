@@ -147,23 +147,23 @@ type customProviderEntry struct {
 }
 
 func loadCustomProvidersForLLM() []customProviderEntry {
-	dir := os.Getenv("UNJESS_CONFIG_DIR")
-	if dir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil
+	var dirs []string
+	if envDir := os.Getenv("UNJESS_CONFIG_DIR"); envDir != "" {
+		dirs = append(dirs, envDir)
+	} else if home, err := os.UserHomeDir(); err == nil && home != "" {
+		dirs = append(dirs, filepath.Join(home, ".unjess-osint"), filepath.Join(home, ".unjess"))
+	}
+	for _, dir := range dirs {
+		data, err := os.ReadFile(filepath.Join(dir, "custom_providers.json"))
+		if err != nil || len(data) == 0 {
+			continue
 		}
-		dir = filepath.Join(home, ".unjess")
+		var list []customProviderEntry
+		if err := json.Unmarshal(data, &list); err == nil && len(list) > 0 {
+			return list
+		}
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "custom_providers.json"))
-	if err != nil || len(data) == 0 {
-		return nil
-	}
-	var list []customProviderEntry
-	if err := json.Unmarshal(data, &list); err != nil {
-		return nil
-	}
-	return list
+	return nil
 }
 
 // DetectProvider auto-detects the provider name from the model identifier.

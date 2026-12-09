@@ -90,14 +90,18 @@ func (s *Store) fetchGuardedH(ctx context.Context, actor, rawURL, subject string
 	if err := st.RequireCollect(); err != nil {
 		return deny(err.(*Blocked))
 	}
-	if err := st.RequireCollector(kind); err != nil {
-		return deny(err.(*Blocked))
-	}
 	u, err := ValidateURL(rawURL)
 	if err != nil {
 		return deny(err.(*Blocked))
 	}
 	host := strings.ToLower(u.Hostname())
+	effSubject := subject
+	if !provider {
+		effSubject = host
+	}
+	if err := st.RequireCollectorTarget(kind, effSubject); err != nil {
+		return deny(err.(*Blocked))
+	}
 	if provider {
 		if !ProviderHosts[host] {
 			return deny(&Blocked{"provider_host", host + " is not an approved public-data provider"})
@@ -278,7 +282,7 @@ func (s *Store) DNSLookup(ctx context.Context, actor, domain string) (EvidenceRe
 	if domain == "" || strings.ContainsAny(domain, " /:@") || net.ParseIP(domain) != nil {
 		return rec, nil, &Blocked{"dns_subject", "provide a bare domain name"}
 	}
-	if err := st.RequireCollector("dns"); err != nil {
+	if err := st.RequireCollectorTarget("dns", domain); err != nil {
 		s.LogBlocked(actor, err.(*Blocked))
 		return rec, nil, err
 	}

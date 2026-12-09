@@ -202,3 +202,44 @@ func TestDDGCaptchaDetection(t *testing.T) {
 		t.Fatal("normal DuckDuckGo HTML result page falsely flagged as CAPTCHA")
 	}
 }
+
+func TestPlanLocksCollectorTargetPairs(t *testing.T) {
+	home := t.TempDir()
+	s, err := OpenCase(home, "Pair lock", "Compare alpha.example and beta.example", "Authorised due-diligence review ref 77.", []string{"alpha.example", "beta.example"}, "user:tester")
+	if err != nil {
+		t.Fatalf("OpenCase: %v", err)
+	}
+	// Approve DNS only for alpha.example, and Web only for beta.example.
+	st, err := s.ProposePlan("agent:lead", []PlanStep{
+		{Check: "DNS on alpha", Collector: "dns", Target: "alpha.example"},
+		{Check: "Web on beta", Collector: "web", Target: "beta.example"},
+	}, nil)
+	if err != nil {
+		t.Fatalf("ProposePlan: %v", err)
+	}
+	st, err = s.ApprovePlan("user:tester", st.PlanDigest, "")
+	if err != nil {
+		t.Fatalf("ApprovePlan: %v", err)
+	}
+
+	// Exact pairs must pass.
+	if err := st.RequireCollectorTarget(KindDNS, "alpha.example"); err != nil {
+		t.Fatalf("expected dns on alpha.example allowed, got %v", err)
+	}
+	if err := st.RequireCollectorTarget(KindWeb, "beta.example"); err != nil {
+		t.Fatalf("expected web on beta.example allowed, got %v", err)
+	}
+
+	// Crossed pairs must be blocked even though both domains are in case scope.
+	if err := st.RequireCollectorTarget(KindDNS, "beta.example"); err == nil {
+		t.Fatal("dns on beta.example should be blocked (only approved for alpha.example)")
+	}
+	if err := st.RequireCollectorTarget(KindWeb, "alpha.example"); err == nil {
+		t.Fatal("web on alpha.example should be blocked (only approved for beta.example)")
+	}
+
+	// Loose umbrella "domain" must no longer unlock dns+rdap+ct.
+	if got := collectorKindsOf("domain"); len(got) != 0 {
+		t.Fatalf("expected loose umbrella 'domain' to unlock nothing, got %v", got)
+	}
+}

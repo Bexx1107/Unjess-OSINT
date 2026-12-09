@@ -37,59 +37,36 @@ var CollectorKinds = []struct{ Kind, Label string }{
 	{KindCrypto, "Cryptocurrency address activity"},
 }
 
-// collectorKindsOf maps a free-text plan collector to the kinds it covers.
+// collectorKindsOf maps a plan step's collector field to its canonical kind.
+// Only exact canonical kinds and unambiguous single-kind aliases are accepted;
+// umbrella terms cannot unlock multiple collectors at once.
 func collectorKindsOf(s string) []string {
 	s = strings.ToLower(strings.TrimSpace(s))
-	var out []string
-	add := func(k ...string) { out = append(out, k...) }
-	has := func(w ...string) bool {
-		for _, x := range w {
-			if strings.Contains(s, x) {
-				return true
-			}
-		}
-		return false
+	switch s {
+	case KindWeb, "webpage", "web_page", "url":
+		return []string{KindWeb}
+	case KindSearch, "web_search", "duckduckgo":
+		return []string{KindSearch}
+	case KindDNS:
+		return []string{KindDNS}
+	case KindRDAP, "whois":
+		return []string{KindRDAP}
+	case KindCT, "crt.sh", "certificate_transparency", "certificates":
+		return []string{KindCT}
+	case KindArchive, "wayback":
+		return []string{KindArchive}
+	case KindUsername, "handle":
+		return []string{KindUsername}
+	case KindEmail:
+		return []string{KindEmail}
+	case KindBreach, "hibp", "leakcheck":
+		return []string{KindBreach}
+	case KindPayment, "iban", "bic", "swift", "bin", "card_bin":
+		return []string{KindPayment}
+	case KindCrypto, "bitcoin", "btc", "ethereum", "eth", "wallet":
+		return []string{KindCrypto}
 	}
-	if has("web", "page", "url", "site") {
-		add(KindWeb)
-	}
-	if has("search", "dork", "discover", "mention", "google", "duckduckgo", "person", "name", "company") {
-		add(KindSearch)
-	}
-	if has("dns") {
-		add(KindDNS)
-	}
-	if has("rdap", "whois", "registr") {
-		add(KindRDAP)
-	}
-	if s == "ct" || has("cert", "crt", "transparency") {
-		add(KindCT)
-	}
-	if has("archive", "wayback", "history") {
-		add(KindArchive)
-	}
-	if has("user", "handle", "account", "social") {
-		add(KindUsername)
-	}
-	if has("email", "mail") {
-		add(KindEmail)
-	}
-	if has("breach", "leak", "pwn") {
-		add(KindBreach)
-	}
-	if has("payment", "iban", "bic", "swift", "bank", "card", "bin") {
-		add(KindPayment)
-	}
-	if has("crypto", "wallet", "bitcoin", "btc", "eth", "blockchain") {
-		add(KindCrypto)
-	}
-	if has("domain", "infrastructure") {
-		add(KindDNS, KindRDAP, KindCT)
-	}
-	if has("ip", "network", "asn") {
-		add(KindRDAP)
-	}
-	return out
+	return nil
 }
 
 // AllowedKinds returns the collector kinds the investigator has approved.
@@ -111,6 +88,48 @@ func (st *State) RequireCollector(kind string) error {
 		return nil
 	}
 	return &Blocked{"collector_not_approved", "the approved plan has no \"" + kind + "\" check; propose it as a next check for the investigator to approve"}
+}
+
+// RequireCollectorTarget enforces both that kind is in the approved plan AND
+// that subject matches a target approved for that specific collector kind.
+// Steps with a wildcard ("*", "all") or descriptive follow-up target (containing
+// spaces) defer to the case's approved scope.
+func (st *State) RequireCollectorTarget(kind, subject string) error {
+	k := strings.TrimSuffix(kind, "_meta")
+	if !st.AllowedKinds()[k] {
+		return &Blocked{"collector_not_approved", "the approved plan has no \"" + k + "\" check; propose it as a next check for the investigator to approve"}
+	}
+	if strings.TrimSpace(subject) == "" {
+		return nil
+	}
+	var allowedTargets []string
+	for _, steps := range [][]PlanStep{st.Plan, st.ApprovedChecks} {
+		for _, p := range steps {
+			matched := false
+			for _, pk := range collectorKindsOf(p.Collector) {
+				if pk == k {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				continue
+			}
+			t := strings.TrimSpace(p.Target)
+			low := strings.ToLower(t)
+			// Empty, wildcard, or descriptive follow-up target (e.g. "URLs found by search") defers to case scope.
+			if t == "" || low == "*" || low == "all" || low == "any" || strings.Contains(t, " ") {
+				return nil
+			}
+			if tid := targetIdent(t); tid != "" {
+				allowedTargets = append(allowedTargets, tid)
+			}
+		}
+	}
+	if len(allowedTargets) == 0 || InScope(allowedTargets, subject) {
+		return nil
+	}
+	return &Blocked{"target_not_approved_for_collector", "target " + subject + " was not approved for the \"" + k + "\" collector (approved for " + k + ": " + strings.Join(allowedTargets, ", ") + ")"}
 }
 
 var (

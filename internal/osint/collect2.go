@@ -27,7 +27,7 @@ func (s *Store) captureDerived(actor, kind, subject, name string, doc any) (Evid
 		s.LogBlocked(actor, err.(*Blocked))
 		return rec, err
 	}
-	if err := st.RequireCollector(kind); err != nil {
+	if err := st.RequireCollectorTarget(kind, subject); err != nil {
 		s.LogBlocked(actor, err.(*Blocked))
 		return rec, err
 	}
@@ -45,7 +45,7 @@ func (s *Store) checkSubject(actor, kind, subject string) error {
 	if err != nil {
 		return err
 	}
-	for _, f := range []func() error{st.RequireCollect, func() error { return st.RequireCollector(kind) }} {
+	for _, f := range []func() error{st.RequireCollect, func() error { return st.RequireCollectorTarget(kind, subject) }} {
 		if err := f(); err != nil {
 			s.LogBlocked(actor, err.(*Blocked))
 			return err
