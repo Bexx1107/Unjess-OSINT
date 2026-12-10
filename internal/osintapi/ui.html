@@ -358,7 +358,7 @@ const S = {
   workspaces: [], wsId: '', cases: [], caseId: null,
   view: 'dashboard', tab: 'investigation',
   data: null, live: null, transcript: [], custody: null, verify: null,
-  graph: null, graphType: '', graphSel: null,
+  graph: null, graphType: '', graphSel: null, graphCase: '',
   gCam: { x: 0, y: 0, k: 1 }, gPos: {},
   breach: null, payment: null, payCheck: null, usage: null,
   skills: [], skill: null, skillQ: '',
@@ -642,7 +642,8 @@ async function saveNotes() {
 // ------------------------------------------------------------------ ENTITY CORRELATION
 async function renderCorrelate() {
   $('view').innerHTML = '<div class="sub muted">Computing entity correlation graph...</div>';
-  try { S.graph = await api('/api/correlate' + wsQuery()); S.gPos = {}; S.gCam = { x: 0, y: 0, k: 1 }; } catch (e) { toast(e.message, true); return; }
+  const q = S.graphCase ? ('?case=' + encodeURIComponent(S.graphCase)) : wsQuery();
+  try { S.graph = await api('/api/correlate' + q); S.gPos = {}; S.gCam = { x: 0, y: 0, k: 1 }; } catch (e) { toast(e.message, true); return; }
   drawCorrelate();
 }
 function gZoom(factor) {
@@ -780,7 +781,9 @@ function drawCorrelate() {
     '<div class="top"><div><div class="crumb">' + esc(w ? w.name : 'ALL TARGETS') + '</div><div class="title">Entity correlation</div></div>' +
       '<div class="chips">' + chip(g.entities.length + ' entities') + chip(g.relations.length + ' links') + chip((g.shared || []).length + ' shared pivots', (g.shared || []).length ? 'warn' : '') + '</div></div>' +
     '<div class="well sub">' + esc(g.note || '') + '</div>' +
-    '<div class="row"><button class="btn sm ' + (!S.graphType ? 'pri' : '') + '" onclick="S.graphType=\'\';drawCorrelate()">All types</button>' +
+    (S.cases.length > 1 ? '<div class="row"><span class="lbl">Case</span><button class="btn sm ' + (!S.graphCase ? 'pri' : '') + '" onclick="S.graphCase=\'\';renderCorrelate()">All (' + S.cases.length + ')</button>' +
+      S.cases.map(x => '<button class="btn sm ' + (S.graphCase === x.id ? 'pri' : '') + '" onclick="S.graphCase=\'' + esc(x.id) + '\';renderCorrelate()">' + esc(x.title || x.id) + '</button>').join('') + '</div>' : '') +
+    '<div class="row"><span class="lbl">Type</span><button class="btn sm ' + (!S.graphType ? 'pri' : '') + '" onclick="S.graphType=\'\';drawCorrelate()">All types</button>' +
       types.map(t => '<button class="btn sm ' + (S.graphType === t ? 'pri' : '') + '" onclick="S.graphType=\'' + esc(t) + '\';drawCorrelate()">' + esc(t) + '</button>').join('') + '</div>' +
     (g.entities.length ?
       '<div class="split">' +
@@ -899,6 +902,26 @@ async function renderUsage() {
         (models.length ? '<table class="tb"><tr><th>Model</th><th>Calls</th><th>Tokens</th></tr>' + models.map(([k, v]) => '<tr><td class="mono">' + esc(k || 'default') + '</td><td>' + v.calls + '</td><td class="mono sub">' + fmtNum((v.tokens_in || 0) + (v.tokens_out || 0)) + '</td></tr>').join('') + '</table>' : '<div class="sub muted">No model calls recorded yet.</div>') +
         (kinds.length ? '<div class="lbl" style="margin-top:6px">Artifacts by collector</div><div class="row">' + kinds.map(([k, v]) => chip(k + ': ' + v)).join('') + '</div>' : '') +
       '</div>' +
+    '</div>' +
+    '<div class="pad"><div class="h">Recent LLM actions &amp; thinking log ' + chip((u.recent || []).length + ' call(s)') + '</div>' +
+      '<div class="sub muted">Every model call (lead + specialist agents) is logged in <code>usage.jsonl</code> and hash-chained as <code>llm_call</code> in <code>custody.jsonl</code>.</div>' +
+      ((u.recent || []).length ? (u.recent || []).map(r => {
+        const tn = (r.tool_names || []);
+        const toolsTxt = tn.length ? tn.join(', ') : (r.tools ? (r.tools + ' tool(s)') : 'reply only');
+        const thinkInfo = r.thinking_chars ? (fmtNum(r.thinking_chars) + ' thinking chars') : 'no thinking';
+        return '<details class="f-row"><summary>' +
+          '<span class="mono muted" style="font-size:11px;white-space:nowrap">' + esc((r.time || '').replace('T', ' ').slice(5, 19)) + '</span>' +
+          chip(r.agent || r.role) +
+          '<span class="mono sub" style="font-size:11.5px">' + esc(r.model || 'default') + '</span>' +
+          '<span class="f-txt mono sub" style="font-size:11.5px">' + esc(toolsTxt) + '</span>' +
+          '<span class="mono muted" style="font-size:11px;white-space:nowrap">' + fmtNum(r.in) + '&rarr;' + fmtNum(r.out) + ' tok &middot; ' + Number(r.seconds || 0).toFixed(1) + 's</span>' +
+          '<span class="muted">&#9662;</span></summary>' +
+          '<div class="f-body">' +
+            '<div class="sub mono">Case: ' + esc(r.case) + ' &middot; Role: ' + esc(r.role) + ' &middot; ' + thinkInfo + (r.reply_chars ? (' &middot; ' + fmtNum(r.reply_chars) + ' reply chars') : '') + '</div>' +
+            (r.thinking_sha256 ? '<div class="sub muted mono" style="font-size:10.5px">thinking sha256 ' + esc(r.thinking_sha256) + '</div>' : '') +
+            (r.thinking_preview ? '<div class="well mono" style="font-size:11px;white-space:pre-wrap;max-height:220px;overflow:auto">' + esc(r.thinking_preview) + '</div>' : '') +
+          '</div></details>';
+      }).join('') : '<div class="sub muted">No LLM calls recorded yet.</div>') +
     '</div>';
 }
 
@@ -947,6 +970,10 @@ async function submitIntake() {
   const b = $('in-go'); b.disabled = true;
   try {
     const c = await api('/api/case/open', { workspace: S.wsId, title: v('in-t'), question: v('in-q'), legal_basis: v('in-b'), scope: v('in-s').split(/[\s,;]+/).filter(Boolean), name: op() });
+    if (!S.wsId && c && c.workspace) {
+      S.wsId = c.workspace;
+      try { localStorage.setItem('uo_ws', S.wsId); } catch (e) {}
+    }
     await loadWorkspaces();
     await loadCases();
     await openCase(c.case_id);
@@ -1143,6 +1170,7 @@ function brief(e) {
   const d = e.data || {};
   switch (e.type) {
     case 'tool_call': return d.tool + (d.ok ? ' ok' : ' failed');
+    case 'llm_call': return (d.model || '') + ' (' + (d.tokens_in || 0) + '->' + (d.tokens_out || 0) + ' tok' + (d.thinking_chars ? ', ' + d.thinking_chars + ' think' : '') + ((d.tools || []).length ? ', tools: ' + d.tools.join(',') : '') + ')';
     case 'guardrail_blocked': return (d.rule || '') + ': ' + (d.detail || '');
     case 'evidence_captured': return (d.name || '') + ' ' + short(d.sha256);
     case 'claim_added': return d.status + ': ' + String(d.text || '').slice(0, 100);

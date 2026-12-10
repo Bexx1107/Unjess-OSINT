@@ -55,16 +55,21 @@ func (e *Engine) SaveKeys(in Keys, clear bool) error {
 
 // UsageRecord is one model call.
 type UsageRecord struct {
-	Time     string  `json:"time"`
-	Case     string  `json:"case"`
-	Agent    string  `json:"agent"`
-	Role     string  `json:"role"`
-	Model    string  `json:"model"`
-	Provider string  `json:"provider"`
-	In       int     `json:"in"`
-	Out      int     `json:"out"`
-	Tools    int     `json:"tools"`
-	Seconds  float64 `json:"seconds"`
+	Time            string   `json:"time"`
+	Case            string   `json:"case"`
+	Agent           string   `json:"agent"`
+	Role            string   `json:"role"`
+	Model           string   `json:"model"`
+	Provider        string   `json:"provider"`
+	In              int      `json:"in"`
+	Out             int      `json:"out"`
+	Tools           int      `json:"tools"`
+	ToolNames       []string `json:"tool_names,omitempty"`
+	ThinkingChars   int      `json:"thinking_chars,omitempty"`
+	ThinkingSHA256  string   `json:"thinking_sha256,omitempty"`
+	ThinkingPreview string   `json:"thinking_preview,omitempty"`
+	ReplyChars      int      `json:"reply_chars,omitempty"`
+	Seconds         float64  `json:"seconds"`
 }
 
 var usageMu sync.Mutex
@@ -194,8 +199,8 @@ func (e *Engine) Usage(caseIDs []string) *UsageReport {
 	}
 	sort.Slice(rep.ByDay, func(i, j int) bool { return rep.ByDay[i].Day < rep.ByDay[j].Day })
 	sort.Slice(all, func(i, j int) bool { return all[i].Time > all[j].Time })
-	if len(all) > 40 {
-		all = all[:40]
+	if len(all) > 100 {
+		all = all[:100]
 	}
 	rep.Recent = all
 	return rep

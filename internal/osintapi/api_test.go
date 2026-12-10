@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -116,5 +117,47 @@ func TestGateSurfacesFollowUpErrorWhenBusy(t *testing.T) {
 	}
 	if fe, _ := resp["follow_up_error"].(string); fe == "" {
 		t.Fatal("expected follow_up_error to be surfaced when Engine.Send hits ErrBusy")
+	}
+}
+
+func TestOpenCaseAutoCreatesWorkspace(t *testing.T) {
+	home := t.TempDir()
+	srv := New("127.0.0.1", 9771, home)
+
+	body, _ := json.Marshal(map[string]any{
+		"title":        "Acme Corp check",
+		"question":     "Check acme.example public footprint",
+		"legal_basis":  "Authorised vendor due diligence ref 42.",
+		"scope":        []string{"acme.example", "*"},
+		"investigator": "tester",
+	})
+	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:9771/api/case/open", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("invalid JSON: %v", err)
+	}
+	if caseID, _ := resp["id"].(string); caseID != "" {
+		stopAndWait(t, srv, caseID)
+	}
+	wsID, _ := resp["workspace"].(string)
+	if !strings.HasPrefix(wsID, "WS-") {
+		t.Fatalf("expected auto-created workspace ID starting with WS-, got %q", wsID)
+	}
+	ws, err := osint.LoadWorkspace(home, wsID)
+	if err != nil {
+		t.Fatalf("LoadWorkspace(%q): %v", wsID, err)
+	}
+	if ws.Name != "Acme Corp check" {
+		t.Fatalf("expected workspace name %q, got %q", "Acme Corp check", ws.Name)
+	}
+	if len(ws.Identifiers) != 1 || ws.Identifiers[0].Value != "acme.example" {
+		t.Fatalf("expected 1 non-wildcard identifier acme.example, got %+v", ws.Identifiers)
 	}
 }

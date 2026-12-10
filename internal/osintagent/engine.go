@@ -396,6 +396,40 @@ func argPreview(args map[string]any) string {
 	return clip(string(b), 600)
 }
 
+func toolNamesOf(tcs []llm.ToolCall) []string {
+	if len(tcs) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(tcs))
+	for _, tc := range tcs {
+		out = append(out, tc.Name)
+	}
+	return out
+}
+
+func (e *Engine) logLLMCall(s *osint.Store, caseID, agentLabel, role, model, provider string, res *llm.ChatResult, secs float64) {
+	tNames := toolNamesOf(res.ToolCalls)
+	tChars := len(res.Thinking)
+	tSHA := ""
+	tPrev := ""
+	if tChars > 0 {
+		tSHA = osint.HashBytes([]byte(res.Thinking))
+		tPrev = clip(strings.TrimSpace(res.Thinking), 600)
+	}
+	e.recordUsage(UsageRecord{
+		Case: caseID, Agent: agentLabel, Role: role, Model: model, Provider: provider,
+		In: res.InputTokens, Out: res.OutputTokens, Tools: len(res.ToolCalls), ToolNames: tNames,
+		ThinkingChars: tChars, ThinkingSHA256: tSHA, ThinkingPreview: tPrev, ReplyChars: len(res.Content), Seconds: secs,
+	})
+	_, _ = s.Log.Append("llm_call", "agent:"+agentLabel, map[string]any{
+		"role": role, "model": model, "provider": provider,
+		"tokens_in": res.InputTokens, "tokens_out": res.OutputTokens,
+		"tools": tNames, "thinking_chars": tChars, "thinking_sha256": tSHA,
+		"reply_chars": len(res.Content), "reply_sha256": osint.HashBytes([]byte(res.Content)),
+		"seconds": secs,
+	})
+}
+
 func (e *Engine) runLead(ctx context.Context, s *osint.Store, t *Turn, text, actor string) {
 	conv := e.loadConv(t.CaseID)
 	msgs := append(conv.History, llm.Message{Role: "user", Content: text})
@@ -449,7 +483,7 @@ func (e *Engine) runLead(ctx context.Context, s *osint.Store, t *Turn, text, act
 			}
 			return
 		}
-		e.recordUsage(UsageRecord{Case: t.CaseID, Agent: "lead", Role: RoleLead, Model: opts.Model, Provider: opts.Provider, In: res.InputTokens, Out: res.OutputTokens, Tools: len(res.ToolCalls), Seconds: time.Since(callStart).Seconds()})
+		e.logLLMCall(s, t.CaseID, "lead", RoleLead, opts.Model, opts.Provider, res, time.Since(callStart).Seconds())
 		msgs = append(msgs, llm.Message{Role: "assistant", Content: res.Content, Thinking: res.Thinking, ToolCalls: res.ToolCalls, ThoughtSignature: res.ThoughtSignature, RawParts: res.RawParts})
 		if len(res.ToolCalls) == 0 {
 			finalText = res.Content
@@ -636,7 +670,7 @@ func (e *Engine) runAgent(ctx context.Context, s *osint.Store, t *Turn, r *Agent
 			}
 			return
 		}
-		e.recordUsage(UsageRecord{Case: t.CaseID, Agent: r.Label, Role: r.Role, Model: opts.Model, Provider: opts.Provider, In: res.InputTokens, Out: res.OutputTokens, Tools: len(res.ToolCalls), Seconds: time.Since(callStart).Seconds()})
+		e.logLLMCall(s, t.CaseID, r.Label, r.Role, opts.Model, opts.Provider, res, time.Since(callStart).Seconds())
 		msgs = append(msgs, llm.Message{Role: "assistant", Content: res.Content, Thinking: res.Thinking, ToolCalls: res.ToolCalls, ThoughtSignature: res.ThoughtSignature, RawParts: res.RawParts})
 		if len(res.ToolCalls) == 0 {
 			status, result = "done", strings.TrimSpace(res.Content)

@@ -274,7 +274,37 @@ func (s *Server) openCase(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid workspace id")
 		return
 	}
-	st, err := osint.OpenCaseIn(s.Home, wsID, b.Title, b.Question, b.LegalBasis, b.Scope, osint.ActorUser+operator(b.Name))
+	actor := osint.ActorUser + operator(b.Name)
+	// Auto-create a dedicated Target Workspace if the investigator opened a case
+	// without selecting an existing workspace, so Entity Correlation & Intel views
+	// always have an isolated workspace for the target.
+	if wsID == "" {
+		wsName := strings.TrimSpace(b.Title)
+		if wsName == "" {
+			wsName = strings.TrimSpace(b.Question)
+			if len(wsName) > 60 {
+				wsName = wsName[:60]
+			}
+		}
+		var ids []osint.Identifier
+		for _, sc := range osint.NormalizeScope(b.Scope) {
+			if sc == "*" || sc == "all" || sc == "any" {
+				continue
+			}
+			ids = append(ids, osint.Identifier{Type: "auto", Value: sc})
+		}
+		if wsName != "" {
+			if ws, err := osint.CreateWorkspace(s.Home, osint.Workspace{
+				Name:        wsName,
+				Kind:        "other",
+				Description: strings.TrimSpace(b.Question),
+				Identifiers: ids,
+			}, actor); err == nil {
+				wsID = ws.ID
+			}
+		}
+	}
+	st, err := osint.OpenCaseIn(s.Home, wsID, b.Title, b.Question, b.LegalBasis, b.Scope, actor)
 	if err != nil {
 		osintErr(w, err)
 		return
